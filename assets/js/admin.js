@@ -14,7 +14,9 @@ const TABS = [
   { id: 'hero', label: '히어로 배너 관리', short: '히어로 배너', icon: 'layout', desc: '메인 배너에 노출할 최근 작업물 3~5개를 선택하고 순서를 정합니다.' },
   { id: 'works', label: '포트폴리오 관리', short: '포트폴리오', icon: 'grid', desc: '카테고리를 선택해 작업물을 등록·정렬·수정합니다. 메인에는 최대 9개까지 노출됩니다.' },
   { id: 'pricing', label: '가격 설정', short: '가격 설정', icon: 'tag', desc: '카테고리별 기본가와 가격표 페이지 항목을 수정합니다.' },
-  { id: 'mypage', label: '마이페이지 · 안내문 · 연락처', short: '마이페이지·안내문', icon: 'user', desc: '프로필·연락처와 배포 사이트 안내문(주의사항)을 수정합니다.' },
+  { id: 'mypage', label: '마이페이지', short: '마이페이지', icon: 'user', desc: '프로필·연락처와 관리자 PIN을 수정합니다.' },
+  { id: 'notice', label: '안내문 · 주의사항', short: '안내문', icon: 'doc', desc: '안내 페이지의 주의사항을 수정합니다. 각 ▸ 제목은 배포 사이트에서 아코디언 항목이 됩니다.' },
+  { id: 'spec', label: '기본 작업 사양 · 진행 순서', short: '작업 사양·순서', icon: 'list', desc: '안내 페이지의 기본 작업 사양 표와 진행 순서를 수정합니다.' },
 ];
 const HERO_MAX = 5, HERO_MIN = 3;
 const A = { saved: null, draft: null, dirty: false, updatedAt: null, tab: 'hero', worksCat: null, priceTab: null, openAcc: null, saving: false };
@@ -25,6 +27,8 @@ const IC = {
   grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>',
   tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1"/></svg>',
   external: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>',
   grip: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>',
   image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg>',
@@ -193,9 +197,10 @@ function renderPanel(keepScroll = false) {
   $$('.adm__tab[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === A.tab)));
   $('#adm-title').textContent = T.label;
   $('#adm-desc').textContent = T.desc;
-  const P = { hero: panelHero, works: panelWorks, pricing: panelPricing, mypage: panelMypage }[A.tab];
+  const P = { hero: panelHero, works: panelWorks, pricing: panelPricing, mypage: panelMypage, notice: panelNotice, spec: panelSpec }[A.tab];
   $('#panel').innerHTML = P();
-  if (A.tab === 'mypage') afterMypage();
+  if (A.tab === 'mypage') afterPin();
+  if (A.tab === 'notice') afterNotice();
   if (keepScroll) window.scrollTo({ top: y, behavior: 'instant' });
 }
 
@@ -223,7 +228,7 @@ function validate(d) {
   if (d.works.some((w) => !w.title?.trim())) errs.push('제목이 비어 있는 작업물이 있습니다. (포트폴리오)');
   if (d.categories.some((c) => !c.name?.trim())) errs.push('이름이 비어 있는 카테고리가 있습니다. (가격 설정)');
   if (d.pricing.some((g) => g.items.some((it) => !it.name?.trim()))) errs.push('항목명이 비어 있는 가격표 항목이 있습니다. (가격 설정 → 가격표 페이지)');
-  if (d.info.notices.some((n) => !n.title?.trim())) errs.push('제목이 비어 있는 안내문 항목이 있습니다. (마이페이지)');
+  if (d.info.notices.some((n) => !n.title?.trim())) errs.push('제목이 비어 있는 안내문 항목이 있습니다. (안내문 · 주의사항)');
   return errs;
 }
 const savedToast = () => toast('배포 사이트에 즉시 반영되었습니다', 'success', 4500, { label: '배포 사이트 확인하기', href: 'index.html', newTab: true });
@@ -616,9 +621,7 @@ function textToNotices(text, prev = []) {
 }
 function panelMypage() {
   const n = CONFIG.PIN_LENGTH;
-  const I = A.draft.info;
   const pinInput = (name, label) => `<label class="fld"><span class="fld__label">${label}</span><input class="fld__input pin-in" type="password" name="${name}" inputmode="numeric" pattern="[0-9]*" maxlength="${n}" autocomplete="off" placeholder="${'•'.repeat(n)}"></label>`;
-  const tools = [['b', 'B'], ['i', 'I'], ['u', 'U'], ['ul', '•  목록'], ['ol', '1. 번호'], ['link', '링크'], ['h2', 'H2'], ['item', '아코디언 항목 추가']];
   return `<div class="cols cols--half">
     ${card('기본 프로필', { body: `
       ${fld('활동명', 'profile.name', { max: 30 })}
@@ -628,25 +631,6 @@ function panelMypage() {
       ${fld('문의 수신 이메일 (폼 발송 대상)', 'profile.email', { type: 'email', max: 120 })}
       ${fld('카카오톡 오픈채팅 URL', 'profile.kakaoUrl', { type: 'url', ph: 'https://open.kakao.com/o/…', max: 200 })}
       ${fldArea('기타 링크 (Crepe · Artmug · Meenit · Discord)', 'profile.others', { rows: 2, max: 600, ph: 'Discord  .m.1569\ncrepe.cm/ko/@utakimid' })}` })}
-  </div>
-  ${card('안내문 · 주의사항', {
-    right: badge('안내 페이지 연동'),
-    cls: 'acard--editor',
-    body: `<div class="rte__bar" role="toolbar" aria-label="서식">${tools.map(([k, t]) => `<button type="button" class="rte__tool" data-act="rte" data-tool="${k}">${esc(t)}</button>`).join('')}</div>
-      <textarea class="rte__area" id="notice-editor" spellcheck="false" aria-label="안내문 · 주의사항 편집">${esc(noticesToText(I.notices))}</textarea>
-      <p class="hint">${IC.check}각 ▸ 제목은 배포 사이트에서 아코디언 항목으로 자동 변환됩니다. 저장 즉시 반영됩니다.</p>`,
-  })}
-  <div class="cols cols--half">
-    ${card('기본 작업 사양', { body: `<div class="rep">${I.specs.map((r, j) => `<div class="rep__row">
-        <input class="cell" data-bind="info.specs.${j}.label" value="${esc(r.label)}" placeholder="항목" maxlength="30" aria-label="사양 항목">
-        <input class="cell" data-bind="info.specs.${j}.value" value="${esc(r.value)}" placeholder="내용" maxlength="100" aria-label="사양 내용">
-        <button class="icon-btn icon-btn--sm" data-act="list-del" data-list="info.specs" data-i="${j}" aria-label="삭제">${ICON.trash}</button></div>`).join('')}
-      <button class="btn-mini" data-act="list-add" data-list="info.specs" data-tpl="spec">+ 사양 추가</button></div>` })}
-    ${card('진행 순서', { body: `<div class="rep">${I.process.map((p, j) => `<div class="rep__row rep__row--step">
-        <span class="rep__no">${String(j + 1).padStart(2, '0')}</span>
-        <input class="cell" data-bind="info.process.${j}" value="${esc(p)}" maxlength="80" aria-label="${j + 1}단계">
-        <button class="icon-btn icon-btn--sm" data-act="list-del" data-list="info.process" data-i="${j}" aria-label="삭제">${ICON.trash}</button></div>`).join('')}
-      <button class="btn-mini" data-act="list-add" data-list="info.process" data-tpl="text">+ 단계 추가</button></div>` })}
   </div>
   ${card('관리자 PIN', {
     right: badge(`${n}자리 숫자`),
@@ -659,13 +643,38 @@ function panelMypage() {
     </form>`,
   })}`;
 }
-async function afterMypage() {
-  const ed = $('#notice-editor');
-  if (ed) {
-    const grow = () => { ed.style.height = 'auto'; ed.style.height = `${Math.max(266, ed.scrollHeight + 2)}px`; };
-    grow();
-    ed.addEventListener('input', () => { A.draft.info.notices = textToNotices(ed.value, A.draft.info.notices); grow(); markDirty(); });
-  }
+function panelNotice() {
+  const tools = [['b', 'B'], ['i', 'I'], ['u', 'U'], ['ul', '•  목록'], ['ol', '1. 번호'], ['link', '링크'], ['h2', 'H2'], ['item', '아코디언 항목 추가']];
+  return card('안내문 · 주의사항', {
+    right: badge('안내 페이지 연동'),
+    cls: 'acard--editor',
+    body: `<div class="rte__bar" role="toolbar" aria-label="서식">${tools.map(([k, t]) => `<button type="button" class="rte__tool" data-act="rte" data-tool="${k}">${esc(t)}</button>`).join('')}</div>
+      <textarea class="rte__area" id="notice-editor" spellcheck="false" aria-label="안내문 · 주의사항 편집">${esc(noticesToText(A.draft.info.notices))}</textarea>
+      <p class="hint">${IC.check}각 ▸ 제목은 배포 사이트에서 아코디언 항목으로 자동 변환됩니다. 저장 즉시 반영됩니다.</p>`,
+  });
+}
+function panelSpec() {
+  const I = A.draft.info;
+  return `<div class="cols cols--half">
+    ${card('기본 작업 사양', { body: `<div class="rep">${I.specs.map((r, j) => `<div class="rep__row">
+        <input class="cell" data-bind="info.specs.${j}.label" value="${esc(r.label)}" placeholder="항목" maxlength="30" aria-label="사양 항목">
+        <input class="cell" data-bind="info.specs.${j}.value" value="${esc(r.value)}" placeholder="내용" maxlength="100" aria-label="사양 내용">
+        <button class="icon-btn icon-btn--sm" data-act="list-del" data-list="info.specs" data-i="${j}" aria-label="삭제">${ICON.trash}</button></div>`).join('')}
+      <button class="btn-mini" data-act="list-add" data-list="info.specs" data-tpl="spec">+ 사양 추가</button></div>` })}
+    ${card('진행 순서', { body: `<div class="rep">${I.process.map((p, j) => `<div class="rep__row rep__row--step">
+        <span class="rep__no">${String(j + 1).padStart(2, '0')}</span>
+        <input class="cell" data-bind="info.process.${j}" value="${esc(p)}" maxlength="80" aria-label="${j + 1}단계">
+        <button class="icon-btn icon-btn--sm" data-act="list-del" data-list="info.process" data-i="${j}" aria-label="삭제">${ICON.trash}</button></div>`).join('')}
+      <button class="btn-mini" data-act="list-add" data-list="info.process" data-tpl="text">+ 단계 추가</button></div>` })}
+  </div>`;
+}
+function afterNotice() {
+  const ed = $('#notice-editor'); if (!ed) return;
+  const grow = () => { ed.style.height = 'auto'; ed.style.height = `${Math.max(266, ed.scrollHeight + 2)}px`; };
+  grow();
+  ed.addEventListener('input', () => { A.draft.info.notices = textToNotices(ed.value, A.draft.info.notices); grow(); markDirty(); });
+}
+async function afterPin() {
   const form = $('[data-pin-form]'); if (!form) return;
   if (await isDefaultPin()) $('[data-pin-default]', form).hidden = false;
   const submit = $('button[type="submit"]', form), err = $('[data-pin-error]', form);
