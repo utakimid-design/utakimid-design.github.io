@@ -11,15 +11,15 @@ import { MODE, loadContent, saveContent, uploadImage, signIn, signOut, isSignedI
 import { $, $$, esc, clone, uid, safeUrl, ICON, toast, openModal, confirmDialog } from './util.js';
 
 const TABS = [
+  { id: 'mypage', label: '마이페이지', short: '마이페이지', icon: 'user', desc: '프로필·연락처와 관리자 PIN을 수정합니다.' },
   { id: 'hero', label: '히어로 배너 관리', short: '히어로 배너', icon: 'layout', desc: '메인 배너에 노출할 최근 작업물 3~5개를 선택하고 순서를 정합니다.' },
   { id: 'works', label: '포트폴리오 관리', short: '포트폴리오', icon: 'grid', desc: '카테고리를 선택해 작업물을 등록·정렬·수정합니다. 메인에는 최대 9개까지 노출됩니다.' },
   { id: 'pricing', label: '가격 설정', short: '가격 설정', icon: 'tag', desc: '카테고리별 기본가와 가격표 페이지 항목을 수정합니다.' },
-  { id: 'mypage', label: '마이페이지', short: '마이페이지', icon: 'user', desc: '프로필·연락처와 관리자 PIN을 수정합니다.' },
   { id: 'notice', label: '안내문 · 주의사항', short: '안내문', icon: 'doc', desc: '안내 페이지의 주의사항을 수정합니다. 각 ▸ 제목은 배포 사이트에서 아코디언 항목이 됩니다.' },
   { id: 'spec', label: '기본 작업 사양 · 진행 순서', short: '작업 사양·순서', icon: 'list', desc: '안내 페이지의 기본 작업 사양 표와 진행 순서를 수정합니다.' },
 ];
 const HERO_MAX = 5, HERO_MIN = 3;
-const A = { saved: null, draft: null, dirty: false, updatedAt: null, tab: 'hero', worksCat: null, priceTab: null, openAcc: null, saving: false };
+const A = { saved: null, draft: null, dirty: false, updatedAt: null, tab: 'mypage', worksCat: null, priceTab: null, openAcc: null, saving: false };
 const root = $('#admin');
 
 const IC = {
