@@ -6,7 +6,7 @@
  *  - 저장 후 배포 사이트를 새로고침하면 즉시 반영
  */
 import { CONFIG } from './config.js';
-import { DEFAULT_CONTENT } from './default-data.js';
+import { DEFAULT_CONTENT, THUMB_MAX } from './default-data.js';
 import { MODE, loadContent, saveContent, uploadImage, signIn, signOut, isSignedIn, changePin, isDefaultPin, isValidPin, lockRemaining } from './store.js';
 import { $, $$, esc, clone, uid, safeUrl, ICON, toast, openModal, confirmDialog } from './util.js';
 
@@ -436,6 +436,16 @@ function panelWorks() {
   const rows = A.draft.works.map((w, k) => ({ w, k })).filter(({ w }) => w.categoryId === A.worksCat);
   return `${catTabs(A.worksCat, 'works-cat')}
   ${c ? card('', { cls: 'acard--bar', body: `<label class="inline-toggle inline-toggle--l">${toggle(`categories.${ci}.visible`, '이 카테고리를 갤러리 탭에 노출')}<span>이 카테고리를 갤러리 탭에 노출</span></label>` }) : ''}
+  ${c ? card(`메인 ‘전체’ 탭 썸네일 (${c.thumbnails.length} / ${THUMB_MAX})`, {
+    desc: `메인 전체 탭의 이 카테고리 타일에 보입니다. 2장 이상이면 자동으로 전환됩니다 · 첫 번째가 대표 · 이미지를 눌러 대표로 지정`,
+    body: `<div class="imgs" data-cthumbs="${ci}">
+      ${c.thumbnails.map((s, j) => `<span class="imgs__item ${j === 0 ? 'is-main' : ''}">
+        <button type="button" class="imgs__pick" data-act="cthumb-main" data-i="${j}" aria-label="${j === 0 ? '현재 대표 썸네일' : `${j + 1}번째 썸네일을 대표로 지정`}">${thumb(s)}</button>
+        ${j === 0 ? '<span class="imgs__badge">대표</span>' : ''}
+        <button type="button" class="imgs__x" data-act="cthumb-del" data-i="${j}" aria-label="${j + 1}번째 썸네일 삭제">${ICON.close}</button></span>`).join('')}
+      ${c.thumbnails.length < THUMB_MAX ? `<label class="btn btn--outline btn--h48 imgs__add">+ 썸네일 추가<input type="file" accept="image/*" multiple data-cthumb-files="${ci}" aria-label="썸네일 추가"></label>` : ''}
+    </div>`,
+  }) : ''}
   ${card(`작업물 (${rows.length})`, {
     desc: '카드를 드래그해 순서를 변경하세요 · 썸네일 16:9 권장',
     right: `<button class="btn btn--primary btn--h46" data-act="work-new">+ 새 작업물 등록</button>`,
@@ -571,10 +581,7 @@ function panelPricing() {
           ${fld('재작업', `categories.${k}.rework`, { ph: '1회 무료', max: 40 })}
           ${fld('카테고리 이름', `categories.${k}.name`, { ph: '로고 - 상업의뢰', max: 40 })}
         </div>
-        ${fldArea('포함 사항', `categories.${k}.summary`, { ph: '수정 무제한 · 재작업 1회 무료 · PNG/JPG 300dpi · 미리보기 파일 제공', rows: 4, max: 400 })}
-        <div class="fld"><span class="fld__label">썸네일 (메인 ‘전체’ 탭 타일)</span>
-          <div class="thumbf"><span class="thumbf__img" data-preview="categories.${k}.thumbnail">${thumb(c.thumbnail) || '이미지 없음'}</span>
-            <label class="btn btn--outline btn--h46">${IC.image}썸네일 교체<input type="file" accept="image/*" data-upload="categories.${k}.thumbnail" aria-label="카테고리 썸네일 교체"></label></div></div>`,
+        ${fldArea('포함 사항', `categories.${k}.summary`, { ph: '수정 무제한 · 재작업 1회 무료 · PNG/JPG 300dpi · 미리보기 파일 제공', rows: 4, max: 400 })}`,
     })}`;
   }
   // 가격표 페이지 항목 (테이블) — 그룹 순서대로 평탄화
@@ -873,8 +880,23 @@ root.addEventListener('click', async (e) => {
     case 'list-add': getPath(A.draft, t.dataset.list).push(TPL[t.dataset.tpl]()); markDirty(); renderPanel(true); break;
     case 'list-del': getPath(A.draft, t.dataset.list).splice(+t.dataset.i, 1); markDirty(); renderPanel(true); break;
     case 'rte': applyTool(t.dataset.tool); break;
+    case 'cthumb-main': case 'cthumb-del': {
+      const ci = +t.closest('[data-cthumbs]').dataset.cthumbs, list = [...cats()[ci].thumbnails], j = +t.dataset.i;
+      if (act === 'cthumb-del') {
+        if (list.length <= 1) return toast('썸네일은 최소 1장이 필요합니다. 새 이미지를 먼저 추가해주세요.', 'error');
+        list.splice(j, 1);
+      } else if (j > 0) list.unshift(...list.splice(j, 1));
+      else return;
+      setCatThumbs(ci, list); break;
+    }
   }
 });
+/** 카테고리 썸네일 목록 갱신 (thumbnail = 첫 장, 구버전 호환) */
+function setCatThumbs(ci, list) {
+  const c = cats()[ci];
+  c.thumbnails = list.slice(0, THUMB_MAX); c.thumbnail = c.thumbnails[0] || '';
+  markDirty(); renderPanel(true);
+}
 function setMenu(open) {
   const m = $('#adm-menu'); if (!m) return;
   m.hidden = !open; $('.adm__menu')?.setAttribute('aria-expanded', String(open));
@@ -932,6 +954,17 @@ root.addEventListener('change', async (e) => {
     setPath(A.draft, el.dataset.bind, v); syncBound(el.dataset.bind, v); refreshHeroLive(); markDirty(); return;
   }
   if (el.matches('input[type="file"][data-new-files]')) { await createWorkFromFiles(el.files); el.value = ''; return; }
+  if (el.matches('input[type="file"][data-cthumb-files]')) {
+    const ci = +el.dataset.cthumbFiles, list = [...cats()[ci].thumbnails];
+    let files = [...el.files].filter((f) => /^image\//.test(f.type)); el.value = '';
+    if (!files.length) return;
+    const room = THUMB_MAX - list.length;
+    if (files.length > room) { toast(`썸네일은 최대 ${THUMB_MAX}장입니다. 앞의 ${room}장만 추가합니다.`, 'info', 3500); files = files.slice(0, room); }
+    const box = el.closest('[data-cthumbs]'); box?.classList.add('is-busy');
+    try { for (const f of files) list.push(await uploadImage(f)); setCatThumbs(ci, list); toast('썸네일을 추가했습니다. 저장을 눌러 반영하세요.', 'info'); }
+    catch (ex) { toast(ex.message || '업로드 실패', 'error'); box?.classList.remove('is-busy'); }
+    return;
+  }
   if (el.matches('input[type="file"][data-upload], input[type="file"][data-upload-many]')) {
     const files = [...el.files]; if (!files.length) return;
     const holder = el.closest('.wcard, .thumbf'); holder?.classList.add('is-busy');

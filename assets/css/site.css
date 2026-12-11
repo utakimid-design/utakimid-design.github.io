@@ -133,6 +133,10 @@ main { padding-top: var(--gnb-h); min-height: 70vh; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--ease); }
 .thumb--btn:hover img, .tile:hover .thumb img { transform: scale(1.03); }
 .tile { display: block; }
+/* 썸네일 여러 장: 겹쳐 두고 is-on만 보이게 교차 전환 */
+.thumb--multi img { position: absolute; inset: 0; opacity: 0; transition: opacity 700ms var(--ease), transform 500ms var(--ease); }
+.thumb--multi img.is-on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .thumb--multi img { transition: none; } }
 /* 사용자 요청: 'ㅇㅇ의뢰' 타일 제목 축소 (Figma 16 → 14 / 모바일 15 → 13) */
 .tile__row { display: flex; align-items: center; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--text-primary); }
 .tile__title { flex: 1; min-width: 0; font-size: 14px; line-height: 22px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

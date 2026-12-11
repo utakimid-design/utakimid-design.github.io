@@ -26,6 +26,7 @@ export const DEFAULT_CONTENT = {
       price: '150,000원 ~',
       priceLabel: '상업적 용도',
       thumbnail: IMG + 'khronos.jpg',
+      thumbnails: [IMG + 'khronos.jpg', IMG + 'perdition.jpg'],
       summary: '방송 · 굿즈 판매 등 수익 창출 목적의 로고입니다.',
       details: ['수정 무제한 · 재작업 1회 무료 · PNG/JPG 300dpi · 미리보기 파일 제공', '저작권 양도는 별도 문의'],
     },
@@ -35,6 +36,7 @@ export const DEFAULT_CONTENT = {
       price: '10,000원 ~',
       priceLabel: '개인 소장용',
       thumbnail: IMG + 'eclat.jpg',
+      thumbnails: [IMG + 'eclat.jpg', IMG + 'misobelia.jpg', IMG + 'ke-logo.jpg'],
       summary: '수익 창출이 없는 개인 소장 · 비영리 용도의 로고입니다.',
       details: ['수정 무제한 · 재작업 1회 무료', '커버 보컬팀 등 비상업 활동 포함'],
     },
@@ -44,6 +46,7 @@ export const DEFAULT_CONTENT = {
       price: '35,000원 ~',
       priceLabel: '준상업적 용도',
       thumbnail: IMG + 'chyaca.jpg',
+      thumbnails: [IMG + 'chyaca.jpg'],
       summary: '준상업적 용도의 간결한 타입 로고입니다. 범위는 문의 후 결정합니다.',
       details: ['오브제 최소화, 타이포 중심 구성', '용도에 따라 상업 타입으로 변경될 수 있음'],
     },
@@ -53,6 +56,7 @@ export const DEFAULT_CONTENT = {
       price: '25,000원 ~',
       priceLabel: 'Infographic, Goods Design',
       thumbnail: IMG + 'ke-goods.jpg',
+      thumbnails: [IMG + 'ke-goods.jpg'],
       summary: '인포그래픽 · 굿즈 · 버튜버 디자인 등 로고 외 그래픽 작업입니다.',
       details: ['예산에 맞춰 상의 후 진행'],
     },
@@ -156,5 +160,13 @@ export const DEFAULT_CONTENT = {
   },
 };
 
-/** 카테고리 하나에 빠진 필드를 기본값으로 채움 (구버전 데이터 호환) */
-export const withTypeDefaults = (c) => ({ ...TYPE_DEFAULTS, priceLabel: '', details: [], ...c });
+/** 카테고리 하나에 빠진 필드를 기본값으로 채움 (구버전 데이터 호환)
+ *  thumbnails: 메인 '전체' 탭 타일 이미지 1~10장 (자동 전환). thumbnail = 첫 장 (구버전 호환) */
+export const THUMB_MAX = 10;
+export const withTypeDefaults = (c) => {
+  const out = { ...TYPE_DEFAULTS, priceLabel: '', details: [], ...c };
+  const list = Array.isArray(out.thumbnails) ? out.thumbnails.filter(Boolean) : [];
+  out.thumbnails = (list.length ? list : [out.thumbnail].filter(Boolean)).slice(0, THUMB_MAX);
+  out.thumbnail = out.thumbnails[0] || '';
+  return out;
+};

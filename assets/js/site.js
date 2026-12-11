@@ -174,6 +174,7 @@ function parseRoute() {
 function route() {
   closeDrawer();
   S.hero?.destroy(); S.hero = null;
+  stopTiles();
   S.spy?.disconnect(); S.spy = null;
   const r = (S.route = parseRoute());
   const p = S.C.profile;
@@ -245,17 +246,46 @@ function renderHome() {
   }
 }
 
+/* 전체 탭 타일: 썸네일 여러 장이면 일정 간격으로 교차 전환 (타일마다 시작 시점을 엇갈림) */
+const TILE_INTERVAL = 3200, TILE_STAGGER = 800;
+function stopTiles() { (S.tiles || []).forEach(clearTimeout); S.tiles = []; }
+function startTiles(root) {
+  stopTiles();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  $$('.thumb--multi', root).forEach((box, k) => {
+    const imgs = $$('img', box);
+    let i = 0;
+    const tick = () => {
+      if (!box.isConnected) return;
+      if (!document.hidden) {
+        imgs[i].classList.remove('is-on');
+        i = (i + 1) % imgs.length;
+        imgs[i].classList.add('is-on');
+      }
+      S.tiles.push(setTimeout(tick, TILE_INTERVAL));
+    };
+    S.tiles.push(setTimeout(tick, TILE_INTERVAL + k * TILE_STAGGER));
+  });
+}
+const tileThumb = (c) => {
+  const list = (c.thumbnails?.length ? c.thumbnails : [c.thumbnail]).filter(Boolean);
+  if (list.length < 2) return `<div class="thumb">${img(list[0], c.name)}</div>`;
+  return `<div class="thumb thumb--multi">${list.map((src, k) => img(src, k ? '' : c.name, k ? 'class="" aria-hidden="true"' : 'class="is-on"')).join('')}</div>`;
+};
+
 function renderWorksBody() {
   const body = $('#works-body');
   if (!body) return;
+  stopTiles();
   $$('.tab', app).forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === S.tab)));
   if (S.tab === 'all') {
-    // 전체 탭: 카테고리(타입) 타일 — 썸네일 + 제목 · 개수 · 화살표
+    // 전체 탭: 카테고리(타입) 타일 — 썸네일(1~10장 자동 전환) + 제목 · 개수 · 화살표
     body.innerHTML = `<div class="grid grid--tiles">${cats().map((c) => `
       <a class="tile" href="#/works/${esc(c.id)}">
-        <div class="thumb">${img(c.thumbnail, c.name)}</div>
+        ${tileThumb(c)}
         <div class="tile__row"><span class="tile__title">${esc(c.name)}</span><span class="tile__count">${works(c.id).length}</span><span class="tile__arrow">${ICON.right}</span></div>
       </a>`).join('')}</div>`;
+    startTiles(body);
     return;
   }
   const c = catById(S.tab);
