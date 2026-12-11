@@ -2,7 +2,10 @@
    배포용 사이트 — Figma "01_Deploy_Web_&_Mobile" 수치 기준
    Desktop 1440 (margin 80 · 3단 410 / gap 25) · Mobile 375 (margin 20)
    ========================================================= */
-main { padding-top: var(--gnb-h); min-height: 70vh; }
+/* 내용이 짧은 페이지도 최소 화면 한 장 높이 → 푸터가 항상 화면 맨 아래에서 시작 (페이지마다 기본 길이 통일) */
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+main { flex: 1 0 auto; padding-top: var(--gnb-h); }
+.footer { flex: none; }
 .section { padding: var(--section-padding) 0; }
 .eyebrow { display: block; font-size: 12px; line-height: 17px; font-weight: 500; color: var(--text-secondary); }
 .sec-title { font-size: 32px; line-height: 42px; font-weight: 700; letter-spacing: -0.01em; }
@@ -154,6 +157,8 @@ main { padding-top: var(--gnb-h); min-height: 70vh; }
   .tabs { gap: 4px; }
   .tab { font-size: 13px; line-height: 20px; }
   .grid, .grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+  /* 서브페이지 이미지 영역 기본 높이 통일 (Figma M-10~M-13: 이미지 영역 440 = 그리드 + 하단 여백 48) */
+  .doc__main > .grid--2 { min-height: calc(440px - var(--section-padding)); align-content: start; }
   .grid--tiles { row-gap: 20px; }
   .tile__title { font-size: 13px; line-height: 20px; }
   .tile__count { display: none; }
