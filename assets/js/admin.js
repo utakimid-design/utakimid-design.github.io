@@ -222,6 +222,8 @@ function validate(d) {
   if (d.hero.workIds.length > HERO_MAX) errs.push(`히어로 배너는 최대 ${HERO_MAX}개입니다.`);
   if (d.works.some((w) => !w.title?.trim())) errs.push('제목이 비어 있는 작업물이 있습니다. (포트폴리오)');
   if (d.categories.some((c) => !c.name?.trim())) errs.push('이름이 비어 있는 카테고리가 있습니다. (가격 설정)');
+  if (d.pricing.some((g) => g.items.some((it) => !it.name?.trim()))) errs.push('항목명이 비어 있는 가격표 항목이 있습니다. (가격 설정 → 가격표 페이지)');
+  if (d.info.notices.some((n) => !n.title?.trim())) errs.push('제목이 비어 있는 안내문 항목이 있습니다. (마이페이지)');
   return errs;
 }
 const savedToast = () => toast('배포 사이트에 즉시 반영되었습니다', 'success', 4500, { label: '배포 사이트 확인하기', href: 'index.html', newTab: true });

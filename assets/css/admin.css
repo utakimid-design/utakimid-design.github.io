@@ -335,7 +335,7 @@ label.btn:focus-within, .dropzone:focus-within { outline: 2px solid var(--accent
   .adm__menu-pop svg { width: 18px; height: 18px; }
   .adm__menu-pop p { padding: 8px 12px 4px; font-size: 11px; color: #9CA3AF; border-top: 1px solid var(--border-default); margin-top: 4px; }
   .adm__save { position: fixed; left: 16px; right: 16px; bottom: 12px; z-index: 60; height: 44px; font-size: 13px; }
-  .adm::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 69px; background: var(--bg-primary); border-top: 1px solid var(--border-default); z-index: 55; }
+  .adm::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 69px; background: var(--bg-primary); border-top: 1px solid var(--border-default); z-index: 45; }
   .adm__canvas { order: 3; padding: 20px 16px 32px; gap: 16px; }
   .acard { padding: 20px 16px; gap: 16px; }
   .acard--bar { padding: 14px 16px; }
