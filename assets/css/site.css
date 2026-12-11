@@ -178,11 +178,13 @@ main { padding-top: var(--gnb-h); min-height: 70vh; }
 .acc--notice .acc__head:hover .acc__title { color: var(--accent-blue-primary); }
 .acc--notice .acc__title { font-size: 16px; line-height: 24px; font-weight: 500; transition: color var(--dur) var(--ease); }
 .acc--notice .acc__chev { width: 20px; height: 20px; }
-.acc__text { padding: 0 0 20px; margin-top: -8px; font-size: 14px; line-height: 22px; color: var(--text-secondary); white-space: pre-line; }
+.acc__text { padding: 0 0 20px; font-size: 14px; line-height: 22px; color: var(--text-secondary); white-space: pre-line; }
+.acc--notice .acc__item.is-open .acc__head { padding-bottom: 12px; }
 @media (max-width: 767px) {
   .acc--notice .acc__head { padding: 14px 0; }
+  .acc--notice .acc__item.is-open .acc__head { padding-bottom: 12px; }
   .acc--notice .acc__title { font-size: 15px; line-height: 24px; }
-  .acc__text { padding-bottom: 14px; margin-top: -2px; font-size: 13px; line-height: 20px; }
+  .acc__text { padding-bottom: 14px; font-size: 13px; line-height: 20px; }
 }
 
 /* ---------- 2단 문서 레이아웃 (D-02a · D-02b · D-10) ---------- */
