@@ -34,12 +34,27 @@ function normalize(data) {
   out.hero = { ...d.hero, ...(data.hero || {}), settings: { ...d.hero.settings, ...(data.hero?.settings || {}) } };
   out.info = { ...d.info, ...(data.info || {}) };
   for (const k of ['categories', 'works', 'pricing']) if (!Array.isArray(out[k])) out[k] = d[k];
-  out.categories = out.categories.map(withTypeDefaults);
+  // '상업의뢰' → '상업' 등: 예전에 저장된 카테고리 이름에서도 '의뢰' 제거
+  out.categories = out.categories.map((c) => withTypeDefaults({ ...c, name: String(c.name ?? '').replace(/(상업|개인|간단)\s*의뢰/g, '$1') }));
+  out.priceTable = normalizePriceTable(data.priceTable, d.priceTable);
   out.works = out.works.map((w) => ({ client: '', images: [], ...w }));
   if (!out.hero.slides || typeof out.hero.slides !== 'object') out.hero.slides = {};
   if (typeof out.hero.enabled !== 'boolean') out.hero.enabled = true;
   if (out.profile.others == null) out.profile.others = [out.profile.discord && `Discord  ${out.profile.discord}`, out.profile.otherLinks].filter(Boolean).join('\n') || d.profile.others;
   return out;
+}
+
+/** 표 가격표: 섹션마다 열 수에 맞춰 행 길이를 보정 (빈 셀은 '') */
+function normalizePriceTable(t, def) {
+  if (!t || typeof t !== 'object' || !Array.isArray(t.sections)) return def;
+  return {
+    visible: t.visible !== false,
+    sections: t.sections.map((s, k) => {
+      const columns = (Array.isArray(s.columns) && s.columns.length ? s.columns : ['구분']).map((x) => String(x ?? ''));
+      const rows = (Array.isArray(s.rows) ? s.rows : []).map((r) => columns.map((_, i) => String((Array.isArray(r) ? r[i] : '') ?? '')));
+      return { id: s.id || `t-${k}`, title: String(s.title ?? ''), note: String(s.note ?? ''), desc: String(s.desc ?? ''), columns, rows };
+    }),
+  };
 }
 
 /* ---------------- Content ---------------- */

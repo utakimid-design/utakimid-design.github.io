@@ -22,7 +22,7 @@ export const DEFAULT_CONTENT = {
   categories: [
     {
       id: 'logo-commercial', ...TYPE_DEFAULTS,
-      name: '로고 - 상업의뢰',
+      name: '로고 - 상업',
       price: '150,000원 ~',
       priceLabel: '상업적 용도',
       thumbnail: IMG + 'khronos.jpg',
@@ -32,7 +32,7 @@ export const DEFAULT_CONTENT = {
     },
     {
       id: 'logo-personal', ...TYPE_DEFAULTS,
-      name: '로고 - 개인의뢰',
+      name: '로고 - 개인',
       price: '10,000원 ~',
       priceLabel: '개인 소장용',
       thumbnail: IMG + 'eclat.jpg',
@@ -42,7 +42,7 @@ export const DEFAULT_CONTENT = {
     },
     {
       id: 'logo-simple', ...TYPE_DEFAULTS,
-      name: '로고 - 간단의뢰',
+      name: '로고 - 간단',
       price: '35,000원 ~',
       priceLabel: '준상업적 용도',
       thumbnail: IMG + 'chyaca.jpg',
@@ -140,6 +140,56 @@ export const DEFAULT_CONTENT = {
       ],
     },
   ],
+
+  /* 표(Table) 형태 가격표 — #/price-table. 분류(섹션)마다 독립된 표: 열 머리글(columns) + 행(rows: 셀 문자열 배열) */
+  priceTable: {
+    visible: true,
+    sections: [
+      {
+        id: 't-logo', title: 'LOGO', note: '수정 무제한, 기본 14일 마감, 재작업 1회 무료', desc: '',
+        columns: ['구분', '가격', '비고'],
+        rows: [
+          ['개인 소장용', '10,000원 ~', ''],
+          ['준상업적 용도', '35,000원 ~', ''],
+          ['상업적 용도', '150,000원 ~', ''],
+          ['신청 양식', '', '토글 참고 부탁드립니다.'],
+        ],
+      },
+      {
+        id: 't-other', title: 'Other than type', note: '수정 무제한, 기본 14일 마감, 재작업 1회 무료',
+        desc: '생각하신 예산이 있으시다면 편하게 말씀해주세요. 예산에 맞춰 상의 후 작업해드립니다.',
+        columns: ['구분', '가격', '비고'],
+        rows: [
+          ['Infographic, Goods Design', '25,000원 ~', ''],
+          ['Goods Design Ⅱ', '80,000원 ~', ''],
+          ['Vtuber Design', '35,000원 ~', ''],
+        ],
+      },
+      {
+        id: 't-option', title: 'Option', note: '', desc: '',
+        columns: ['구분', '가격', '비고'],
+        rows: [
+          ['ai, psd 파일 원본 제공', '25,000원', ''],
+          ['1회 이상 재작업', '회당 +20,000원 ~', '작업 기한은 14일로 다시 리셋한 후 작업합니다.'],
+          ['포트폴리오 비공개', '25,000원', '3개월 이내 몇 월 며칠에 공개해주세요, 라는 요청은 추가금 없이 반영해드립니다.'],
+          ['화려함 추가 및 퀄리티업 추가', '5,000원', ''],
+          ['빠른 마감 (당일 / 3일 / 7일)', '별도 문의', '날짜와 저의 일정에 따라 금액이 달라집니다. 꼭 미리 연락 부탁드립니다.'],
+        ],
+      },
+      {
+        id: 't-contact', title: 'Other Contact', note: '', desc: '',
+        columns: ['채널', '연락처'],
+        rows: [
+          ['Mail', 'yrodft1214@naver.com'],
+          ['Crepe', 'https://crepe.cm/ko/@utakimid'],
+          ['Artmug', 'https://artmug.kr/index.php?channel=view&uid=56426'],
+          ['Meenit', 'https://mee.nz/DFXDk4i'],
+          ['X', '@utakimid'],
+          ['Discord', '.m.1569'],
+        ],
+      },
+    ],
+  },
 
   info: {
     specs: [

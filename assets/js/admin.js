@@ -14,7 +14,7 @@ const TABS = [
   { id: 'mypage', label: '마이페이지', short: '마이페이지', icon: 'user', desc: '프로필·연락처와 관리자 PIN을 수정합니다.' },
   { id: 'hero', label: '히어로 배너 관리', short: '히어로 배너', icon: 'layout', desc: '메인 배너에 노출할 최근 작업물 3~5개를 선택하고 순서를 정합니다.' },
   { id: 'works', label: '포트폴리오 관리', short: '포트폴리오', icon: 'grid', desc: '카테고리를 선택해 작업물을 등록·정렬·수정합니다. 메인에는 최대 9개까지 노출됩니다.' },
-  { id: 'pricing', label: '가격 설정', short: '가격 설정', icon: 'tag', desc: '카테고리별 기본가와 가격표 페이지 항목을 수정합니다.' },
+  { id: 'pricing', label: '가격 설정', short: '가격 설정', icon: 'tag', desc: '카테고리별 기본가, 가격표 페이지 항목, 표 가격표(공개 여부 · 행/열)를 수정합니다.' },
   { id: 'notice', label: '안내문 · 주의사항', short: '안내문', icon: 'doc', desc: '안내 페이지의 주의사항을 수정합니다. 각 ▸ 제목은 배포 사이트에서 아코디언 항목이 됩니다.' },
   { id: 'spec', label: '기본 작업 사양 · 진행 순서', short: '작업 사양·순서', icon: 'list', desc: '안내 페이지의 기본 작업 사양 표와 진행 순서를 수정합니다.' },
 ];
@@ -201,6 +201,7 @@ function renderPanel(keepScroll = false) {
   $('#panel').innerHTML = P();
   if (A.tab === 'mypage') afterPin();
   if (A.tab === 'notice') afterNotice();
+  $$('#panel textarea.cell--grow').forEach(growCell);
   if (keepScroll) window.scrollTo({ top: y, behavior: 'instant' });
 }
 
@@ -229,6 +230,8 @@ function validate(d) {
   if (d.categories.some((c) => !c.name?.trim())) errs.push('이름이 비어 있는 카테고리가 있습니다. (가격 설정)');
   if (d.pricing.some((g) => g.items.some((it) => !it.name?.trim()))) errs.push('항목명이 비어 있는 가격표 항목이 있습니다. (가격 설정 → 가격표 페이지)');
   if (d.info.notices.some((n) => !n.title?.trim())) errs.push('제목이 비어 있는 안내문 항목이 있습니다. (안내문 · 주의사항)');
+  if (d.priceTable.sections.some((x) => !x.title?.trim())) errs.push('제목이 비어 있는 표 가격표 분류가 있습니다. (가격 설정 → 표 가격표)');
+  if (d.priceTable.sections.some((x) => x.columns.some((c) => !c.trim()))) errs.push('이름이 비어 있는 열 머리글이 있습니다. (가격 설정 → 표 가격표)');
   return errs;
 }
 const savedToast = () => toast('배포 사이트에 즉시 반영되었습니다', 'success', 4500, { label: '배포 사이트 확인하기', href: 'index.html', newTab: true });
@@ -565,8 +568,9 @@ function removeWork(id) {
 
 /* ---------- A-03b / A-03c 가격 설정 ---------- */
 function panelPricing() {
-  if (A.priceTab !== 'page' && !cats().some((c) => c.id === A.priceTab)) A.priceTab = cats()[0]?.id || 'page';
-  const tabs = catTabs(A.priceTab, 'price-tab', { extra: `<span class="ctabs__div" aria-hidden="true"></span><button class="ctab" role="tab" data-act="price-tab" data-id="page" aria-selected="${A.priceTab === 'page'}">가격표 페이지</button>` });
+  if (A.priceTab !== 'page' && A.priceTab !== 'sheet' && !cats().some((c) => c.id === A.priceTab)) A.priceTab = cats()[0]?.id || 'page';
+  const tabs = catTabs(A.priceTab, 'price-tab', { extra: `<span class="ctabs__div" aria-hidden="true"></span><button class="ctab" role="tab" data-act="price-tab" data-id="page" aria-selected="${A.priceTab === 'page'}">가격표 페이지</button><button class="ctab" role="tab" data-act="price-tab" data-id="sheet" aria-selected="${A.priceTab === 'sheet'}">표 가격표</button>` });
+  if (A.priceTab === 'sheet') return tabs + panelSheet();
   if (A.priceTab !== 'page') {
     const k = cats().findIndex((c) => c.id === A.priceTab), c = cats()[k];
     return `${tabs}${card(`${esc(c.name)} · 기본 정보`, {
@@ -579,7 +583,7 @@ function panelPricing() {
         <div class="g3">
           ${fld('수정', `categories.${k}.revision`, { ph: '무제한', max: 40 })}
           ${fld('재작업', `categories.${k}.rework`, { ph: '1회 무료', max: 40 })}
-          ${fld('카테고리 이름', `categories.${k}.name`, { ph: '로고 - 상업의뢰', max: 40 })}
+          ${fld('카테고리 이름', `categories.${k}.name`, { ph: '로고 - 상업', max: 40 })}
         </div>
         ${fldArea('포함 사항', `categories.${k}.summary`, { ph: '수정 무제한 · 재작업 1회 무료 · PNG/JPG 300dpi · 미리보기 파일 제공', rows: 4, max: 400 })}`,
     })}`;
@@ -612,6 +616,80 @@ function panelPricing() {
       <button class="btn-mini" data-act="group-add">+ 분류 추가</button>
     </div>`,
   })}`;
+}
+
+/* ---------- 표 가격표 (#/price-table) — 공개 토글 + 분류별 인터랙티브 표 에디터 ---------- */
+const growCell = (el) => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
+const SHEET = 'priceTable.sections';
+const sheetSec = (si) => A.draft.priceTable.sections[si];
+const moveBtns = (act, i, n, attrs, label) => `
+  <button class="icon-btn icon-btn--sm icon-btn--move" data-act="${act}" ${attrs} data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="${label} 위로">${ICON.up}</button>
+  <button class="icon-btn icon-btn--sm icon-btn--move" data-act="${act}" ${attrs} data-d="1" ${i === n - 1 ? 'disabled' : ''} aria-label="${label} 아래로">${ICON.down}</button>`;
+function panelSheet() {
+  const T = A.draft.priceTable, on = T.visible !== false;
+  const head = card('표 가격표 공개', {
+    desc: on ? '방문자에게 공개 중입니다. 가격표 메뉴 아래 “한눈에 보기 (표)”로 노출됩니다.' : '비공개 상태입니다. 방문자 화면의 메뉴와 #/price-table 페이지에서 모두 숨겨집니다.',
+    right: `<div class="sheet-ed__vis">${badge(on ? '공개' : '비공개', !on)}${toggle('priceTable.visible', '표 가격표 공개')}</div>`,
+    cls: 'acard--bar',
+  });
+  const secs = T.sections.map((s, si) => card(esc(s.title || '제목 없는 분류'), {
+    desc: `${s.columns.length}열 · ${s.rows.length}행`,
+    right: `<div class="sheet-ed__tools">${moveBtns('sheet-sec-move', si, T.sections.length, `data-s="${si}"`, '분류')}
+      <button class="icon-btn icon-btn--sm" data-act="sheet-sec-del" data-s="${si}" aria-label="${esc(s.title)} 분류 삭제">${ICON.trash}</button></div>`,
+    cls: 'acard--sheet',
+    body: `<div class="g3">
+        ${fld('분류 제목', `${SHEET}.${si}.title`, { ph: 'LOGO', max: 40 })}
+        ${fld('공통 조건 (제목 옆 표시)', `${SHEET}.${si}.note`, { ph: '수정 무제한, 기본 14일 마감, 재작업 1회 무료', max: 120 })}
+        ${fld('안내 문구 (표 위 표시)', `${SHEET}.${si}.desc`, { ph: '예산에 맞춰 상의 후 작업해드립니다.', max: 300 })}
+      </div>
+      <div class="sheet-ed" role="region" aria-label="${esc(s.title)} 표 편집" tabindex="0">
+        <table class="sheet-ed__t">
+          <thead><tr>${s.columns.map((c, ci) => `<th scope="col"><div class="sheet-ed__h">
+            <input class="cell cell--head" data-bind="${SHEET}.${si}.columns.${ci}" value="${esc(c)}" maxlength="30" placeholder="열 이름" aria-label="${ci + 1}번째 열 이름">
+            <button class="icon-btn icon-btn--sm" data-act="sheet-col-del" data-s="${si}" data-c="${ci}" ${s.columns.length <= 1 ? 'disabled' : ''} aria-label="${ci + 1}번째 열(${esc(c)}) 삭제">${ICON.close}</button>
+          </div></th>`).join('')}
+          <th class="sheet-ed__side"><button class="btn-mini" data-act="sheet-col-add" data-s="${si}">+ 열 추가</button></th></tr></thead>
+          <tbody>${s.rows.map((r, ri) => `<tr>${r.map((v, ci) => `<td><textarea class="cell cell--grow" rows="1" data-bind="${SHEET}.${si}.rows.${ri}.${ci}" maxlength="400" placeholder="${ci === 0 ? '항목' : ''}" aria-label="${ri + 1}행 · ${esc(s.columns[ci] || `${ci + 1}열`)}">${esc(v)}</textarea></td>`).join('')}
+            <td class="sheet-ed__side"><div class="sheet-ed__rt">${moveBtns('sheet-row-move', ri, s.rows.length, `data-s="${si}" data-r="${ri}"`, `${ri + 1}행`)}
+              <button class="icon-btn icon-btn--sm" data-act="sheet-row-del" data-s="${si}" data-r="${ri}" aria-label="${ri + 1}행 삭제">${ICON.trash}</button></div></td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <button class="btn-mini" data-act="sheet-row-add" data-s="${si}">+ 행 추가</button>`,
+  }));
+  return `${head}${secs.join('')}
+    <button class="addrow" data-act="sheet-sec-add">${ICON.plus}분류(표) 추가</button>
+    <p class="sheet-ed__note">URL · 이메일 · @아이디는 배포 화면에서 자동으로 링크됩니다. 다국어(JA/EN/ZH): 기본으로 들어 있는 문구와 금액은 자동 번역되고, 새로 입력하거나 고친 문구는 모든 언어에서 입력한 그대로 표시됩니다.</p>`;
+}
+const swap = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; };
+async function sheetAction(act, t) {
+  const T = A.draft.priceTable, si = +t.dataset.s, s = T.sections[si];
+  switch (act) {
+    case 'sheet-sec-add':
+      T.sections.push({ id: uid('t'), title: '새 분류', note: '', desc: '', columns: ['구분', '가격', '비고'], rows: [['', '', '']] });
+      break;
+    case 'sheet-sec-del':
+      if (!(await confirmDialog({ title: '분류 삭제', message: `'${s.title || '제목 없는 분류'}' 표(${s.rows.length}행)를 삭제할까요?`, okText: '삭제', danger: true }))) return;
+      T.sections.splice(si, 1); break;
+    case 'sheet-sec-move': if (!swap(T.sections, si, +t.dataset.d)) return; break;
+    case 'sheet-col-add': s.columns.push('새 열'); s.rows.forEach((r) => r.push('')); break;
+    case 'sheet-col-del': {
+      const ci = +t.dataset.c;
+      if (s.columns.length <= 1) return toast('표에는 최소 1개의 열이 필요합니다.', 'error');
+      if (s.rows.some((r) => r[ci]?.trim()) && !(await confirmDialog({ title: '열 삭제', message: `'${s.columns[ci] || `${ci + 1}번째 열`}' 열과 그 안의 내용을 삭제할까요?`, okText: '삭제', danger: true }))) return;
+      s.columns.splice(ci, 1); s.rows.forEach((r) => r.splice(ci, 1)); break;
+    }
+    case 'sheet-row-add': s.rows.push(s.columns.map(() => '')); break;
+    case 'sheet-row-del': {
+      const ri = +t.dataset.r;
+      if (s.rows[ri].some((v) => v.trim()) && !(await confirmDialog({ title: '행 삭제', message: `'${s.rows[ri][0] || `${ri + 1}행`}' 행을 삭제할까요?`, okText: '삭제', danger: true }))) return;
+      s.rows.splice(ri, 1); break;
+    }
+    case 'sheet-row-move': if (!swap(s.rows, +t.dataset.r, +t.dataset.d)) return; break;
+  }
+  markDirty(); renderPanel(true);
+  if (act === 'sheet-row-add') requestAnimationFrame(() => $$(`textarea[data-bind^="${SHEET}.${si}.rows.${s.rows.length - 1}."]`)[0]?.focus());
+  if (act === 'sheet-col-add') requestAnimationFrame(() => { const el = $(`input[data-bind="${SHEET}.${si}.columns.${s.columns.length - 1}"]`); el?.focus(); el?.select(); });
 }
 
 /* ---------- A-04 마이페이지 · 안내문 · 연락처 ---------- */
@@ -798,7 +876,7 @@ root.addEventListener('click', async (e) => {
     const on = t.getAttribute('aria-checked') !== 'true';
     t.setAttribute('aria-checked', String(on));
     setPath(A.draft, t.dataset.bind, t.hasAttribute('data-invert') ? !on : on);
-    if (/^hero\.slides\./.test(t.dataset.bind)) { renderPanel(true); markDirty(); return; }
+    if (/^hero\.slides\.|^priceTable\./.test(t.dataset.bind)) { renderPanel(true); markDirty(); return; }
     refreshHeroLive(); markDirty();
     return;
   }
@@ -877,6 +955,9 @@ root.addEventListener('click', async (e) => {
       A.draft.pricing.splice(+t.dataset.g, 1); markDirty(); renderPanel(true);
       break;
     }
+    case 'sheet-sec-add': case 'sheet-sec-del': case 'sheet-sec-move':
+    case 'sheet-col-add': case 'sheet-col-del': case 'sheet-row-add': case 'sheet-row-del': case 'sheet-row-move':
+      await sheetAction(act, t); break;
     case 'list-add': getPath(A.draft, t.dataset.list).push(TPL[t.dataset.tpl]()); markDirty(); renderPanel(true); break;
     case 'list-del': getPath(A.draft, t.dataset.list).splice(+t.dataset.i, 1); markDirty(); renderPanel(true); break;
     case 'rte': applyTool(t.dataset.tool); break;
@@ -916,7 +997,7 @@ function syncBound(path, v, except = null) {
 
 root.addEventListener('input', (e) => {
   const el = e.target;
-  if (el.tagName === 'TEXTAREA' && el.classList.contains('cell--grow')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }
+  if (el.tagName === 'TEXTAREA' && el.classList.contains('cell--grow')) growCell(el);
   if (!el.dataset?.bind || el.matches('.toggle, select')) return;
   if (el.closest('[data-pin-form]')) return;
   let v = el.value;

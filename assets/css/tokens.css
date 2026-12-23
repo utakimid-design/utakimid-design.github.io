@@ -225,3 +225,22 @@ body.is-locked { overflow: hidden; }
 .toast.has-action { pointer-events: auto; }
 .toast__action { margin-left: 12px; color: #EBF1FF; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .toast__action:hover { color: #fff; }
+
+/* =========================================================
+   다국어 타이포그래피 — html[lang] 별 폰트 · 자간 · 행간
+   (폰트 CSS는 i18n.js가 해당 언어 선택 시에만 Google Fonts에서 로드)
+   ========================================================= */
+html[lang="ja"] {
+  --font-sans: "Noto Sans JP", "Pretendard Variable", Pretendard, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, system-ui, sans-serif;
+  --lh-body: 1.75; --lh-small: 1.7;
+}
+html[lang="zh"] {
+  --font-sans: "Noto Sans SC", "Pretendard Variable", Pretendard, "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+  --lh-body: 1.75; --lh-small: 1.7;
+}
+html[lang="en"] {
+  --font-sans: Inter, "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+/* CJK(일·중)는 어절 단위 줄바꿈(keep-all)이 없으면 한 줄로 이어지므로 일반 줄바꿈 + 금칙 처리 */
+html[lang="ja"] body, html[lang="zh"] body { word-break: normal; line-break: strict; overflow-wrap: anywhere; letter-spacing: .02em; }
+html[lang="en"] body { word-break: normal; overflow-wrap: break-word; letter-spacing: -0.005em; }

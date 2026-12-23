@@ -1,22 +1,27 @@
 /**
  * 배포용 사이트 (사용자 뷰) — Figma "01_Deploy_Web_&_Mobile" 기준
- * 라우트: #/  ·  #/works/:categoryId  ·  #/info  ·  #/price  ·  #/work/:id(딥링크)  ·  #/contact(딥링크)
+ * 라우트: #/  ·  #/works/:categoryId  ·  #/info  ·  #/price  ·  #/price-table(표 가격표)  ·  #/work/:id(딥링크)  ·  #/contact(딥링크)
  * 모든 클릭 요소는 data-action 위임 또는 실제 href 로 연결됩니다.
+ * 다국어: i18n.js — t()=UI 문구, tc()=콘텐츠 문구. GNB 지구본 버튼으로 KO/JA/EN/ZH 즉시 전환.
  */
 import { loadContent } from './store.js';
 import { DEFAULT_CONTENT } from './default-data.js';
 import { $, $$, esc, clone, safeUrl, ICON, toast, openModal, hasOpenModal, lockScroll, unlockScroll, richText } from './util.js';
+import { LANGS, getLang, langInfo, setLang, applyLang, t, tc } from './i18n.js';
 
 const PAGE_SIZE = 9;
-const S = { C: null, tab: 'all', hero: null, route: null, spy: null, pendingScroll: null };
+const S = { C: null, tab: 'all', hero: null, route: null, spy: null, pendingScroll: null, keep: false };
 const app = $('#app');
 const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+const GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg>';
 
 /* ================= helpers ================= */
 const cats = () => S.C.categories.filter((c) => c.visible !== false);
 const catById = (id) => S.C.categories.find((c) => c.id === id);
-const catName = (id) => catById(id)?.name || '미분류';
-const tabLabel = (c) => c.name.replace(/\s*-\s*/g, '-');           // '로고 - 상업의뢰' → '로고-상업의뢰'
+const catName = (id) => tc(catById(id)?.name) || '—';
+/** WORK 탭 라벨: '로고 - 상업' → '로고 - 상업' (‘-’ 앞뒤 간격을 CSS로 일정하게) */
+const tabLabel = (c) => tc(c.name).split(/\s+-\s+/).map(esc).join('<span class="tab__dash">-</span>');
 const groupName = (c) => (c.name.includes(' - ') ? c.name.split(' - ')[0] : c.name);
 const works = (catId) => S.C.works.filter((w) => w.published !== false && (!catId || w.categoryId === catId));
 const workById = (id) => S.C.works.find((w) => w.id === id && w.published !== false);
@@ -26,7 +31,7 @@ const mailto = (subject = '', body = '') => {
   const q = [subject && `subject=${encodeURIComponent(subject)}`, body && `body=${encodeURIComponent(body)}`].filter(Boolean).join('&');
   return `mailto:${S.C.profile.email}${q ? '?' + q : ''}`;
 };
-/** 카테고리 → 네비 그룹 ('로고 - 상업의뢰' → 그룹 '로고') */
+/** 카테고리 → 네비 그룹 ('로고 - 상업' → 그룹 '로고') */
 function navGroups() {
   const out = [];
   for (const c of cats()) {
@@ -37,59 +42,102 @@ function navGroups() {
   }
   return out;
 }
-const INFO_SECTIONS = [
-  { id: 'sec-spec', title: '기본 작업 사양' },
-  { id: 'sec-process', title: '진행 순서' },
-  { id: 'sec-notice', title: '주의사항' },
+const infoSections = () => [
+  { id: 'sec-spec', title: t('info.spec') },
+  { id: 'sec-process', title: t('info.process') },
+  { id: 'sec-notice', title: t('info.notice') },
 ];
-const priceSections = () => S.C.pricing.map((g) => ({ id: `sec-${g.id}`, title: g.title }));
+const priceSections = () => S.C.pricing.map((g) => ({ id: `sec-${g.id}`, title: tc(g.title) }));
+const sheetOn = () => S.C.priceTable?.visible !== false && S.C.priceTable?.sections?.length > 0;
+const sheetLink = () => (sheetOn() ? [{ label: t('sheet.short'), href: '#/price-table', active: S.route?.name === 'sheet' }] : []);
 const ICON32 = (svg) => svg.replace('<svg ', '<svg width="32" height="32" ');
+
+/* ================= 언어 선택 (지구본 팝오버) ================= */
+const langWidget = (mod) => `<div class="lang lang--${mod}">
+  <button type="button" class="lang__btn" data-action="lang-toggle" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('lang.label'))}: ${esc(langInfo().name)}">${GLOBE}<span class="lang__cur">${langInfo().label}</span></button>
+  <div class="lang__menu" role="menu" aria-label="${esc(t('lang.label'))}" hidden>
+    ${LANGS.map((l) => `<button type="button" class="lang__opt" role="menuitemradio" lang="${l.code}" aria-checked="${l.code === getLang()}" data-action="lang-set" data-lang="${l.code}"><span>${esc(l.name)}</span><span class="lang__code">${l.label}</span>${CHECK}</button>`).join('')}
+  </div>
+</div>`;
+function setLangMenu(btn, open) {
+  $$('.lang__btn').forEach((b) => {
+    const on = open && b === btn;
+    b.setAttribute('aria-expanded', String(on));
+    b.nextElementSibling.hidden = !on;
+  });
+  if (open) btn.nextElementSibling.querySelector('[aria-checked="true"]')?.focus();
+}
+const closeLangMenus = (refocus = false) => {
+  const openBtn = $$('.lang__btn').find((b) => b.getAttribute('aria-expanded') === 'true');
+  if (!openBtn) return false;
+  setLangMenu(null, false);
+  if (refocus) openBtn.focus();
+  return true;
+};
+/** 언어 변경 → 현재 화면을 같은 스크롤 위치로 다시 그림 */
+function switchLang(code) {
+  if (code === getLang()) return;
+  setLang(code);
+  const y = window.scrollY;
+  S.keep = true; route(); S.keep = false;
+  renderFooter();
+  window.scrollTo({ top: y, behavior: 'instant' });
+  requestAnimationFrame(() => $$('.lang__btn').find((b) => b.offsetParent)?.focus());
+}
 
 /* ================= GNB (D-01 / D-05 하단 상세 메뉴) ================= */
 function renderGnb() {
   const r = S.route || {};
   const groups = navGroups();
-  // 상단 메뉴 4개 = 카테고리 그룹들 + 안내 + 가격표. 각 메뉴 아래 동일 폭의 하위 열.
+  // 상단 메뉴 = 카테고리 그룹들 + 안내 + 가격표. 각 메뉴 아래 동일 폭의 하위 열.
   const menus = [
     ...groups.map((g) => ({
-      label: g.name,
+      label: tc(g.name),
       href: `#/works/${g.cats[0].id}`,
       active: r.name === 'works' && g.cats.some((c) => c.id === r.id),
       subs: g.cats.length > 1
-        ? g.cats.map((c) => ({ label: c.name, href: `#/works/${c.id}`, active: r.id === c.id }))
-        : [{ label: `${g.name} 전체`, href: `#/works/${g.cats[0].id}`, active: r.id === g.cats[0].id }],
+        ? g.cats.map((c) => ({ label: tc(c.name), href: `#/works/${c.id}`, active: r.id === c.id }))
+        : [{ label: t('nav.all', { name: tc(g.name) }), href: `#/works/${g.cats[0].id}`, active: r.id === g.cats[0].id }],
     })),
-    { label: '안내', href: '#/info', active: r.name === 'info', subs: INFO_SECTIONS.map((s) => ({ label: s.title, href: '#/info', target: s.id })) },
-    { label: '가격표', href: '#/price', active: r.name === 'price', subs: priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })) },
+    { label: t('nav.info'), href: '#/info', active: r.name === 'info', subs: infoSections().map((s) => ({ label: s.title, href: '#/info', target: s.id })) },
+    { label: t('nav.price'), href: '#/price', active: r.name === 'price' || r.name === 'sheet', subs: [...priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })), ...sheetLink()] },
   ];
   const subLink = (s) => s.target
     ? `<a class="subnav__link" href="${s.href}" data-action="goto" data-target="${esc(s.target)}">${esc(s.label)}</a>`
     : `<a class="subnav__link ${s.active ? 'is-active' : ''}" href="${esc(s.href)}">${esc(s.label)}</a>`;
 
   $('#gnb').innerHTML = `<div class="container gnb__inner">
-    <a class="gnb__logo" href="#/" data-action="logo" aria-label="${esc(S.C.profile.name)} 메인으로">${esc(S.C.profile.name)}</a>
-    <nav class="gnb__nav" aria-label="주 메뉴">
+    <a class="gnb__logo" href="#/" data-action="logo" aria-label="${esc(S.C.profile.name)} ${esc(t('nav.home'))}">${esc(S.C.profile.name)}</a>
+    <nav class="gnb__nav" aria-label="${esc(t('nav.main'))}">
       ${menus.map((m) => `<a class="gnb__link ${m.active ? 'is-active' : ''}" href="${esc(m.href)}">${esc(m.label)}</a>`).join('')}
-      <button class="btn btn--primary gnb__cta" data-action="open-contact">문의하기</button>
+      ${langWidget('d')}
+      <button class="btn btn--primary gnb__cta" data-action="open-contact">${esc(t('nav.contact'))}</button>
     </nav>
     <div class="gnb__mobile">
-      <button class="btn btn--primary gnb__cta-m" data-action="open-contact">문의</button>
-      <button class="icon-btn gnb__menu" data-action="open-drawer" aria-label="메뉴 열기" aria-expanded="false">${ICON.menu}</button>
+      ${langWidget('m')}
+      <button class="btn btn--primary gnb__cta-m" data-action="open-contact">${esc(t('nav.contactShort'))}</button>
+      <button class="icon-btn gnb__menu" data-action="open-drawer" aria-label="${esc(t('nav.openMenu'))}" aria-expanded="false">${ICON.menu}</button>
     </div>
   </div>
-  <div class="subnav" aria-label="하위 메뉴"><div class="container subnav__inner">
+  <div class="subnav" aria-label="${esc(t('nav.sub'))}"><div class="container subnav__inner">
     ${menus.map((m) => `<div class="subnav__col">${m.subs.map(subLink).join('')}</div>`).join('')}
     <div class="subnav__spacer" aria-hidden="true"></div>
   </div></div>`;
 
   // 데스크톱: 메뉴에 마우스를 올리면 하단 상세 메뉴(전체 폭) 열림, GNB 영역을 벗어나면 닫힘
   const gnb = $('#gnb');
-  $$('.gnb__link', gnb).forEach((l) => l.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') setSubnav(true); }));
-  $('.gnb__cta', gnb).addEventListener('pointerenter', () => setSubnav(false));
-  $('.gnb__logo', gnb).addEventListener('pointerenter', () => setSubnav(false));
+  $$('.gnb__link', gnb).forEach((l) => l.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { setSubnav(true); closeLangMenus(); } }));
+  $$('.gnb__cta, .gnb__logo, .lang--d', gnb).forEach((el) => el.addEventListener('pointerenter', () => setSubnav(false)));
   gnb.onpointerleave = () => setSubnav(false);
   gnb.onfocusin = (e) => { if (e.target.closest('.gnb__link, .subnav')) setSubnav(true); };
-  gnb.onfocusout = (e) => { if (!gnb.contains(e.relatedTarget)) setSubnav(false); };
+  gnb.onfocusout = (e) => { if (!gnb.contains(e.relatedTarget)) { setSubnav(false); closeLangMenus(); } };
+  // 언어 메뉴 키보드: ↑↓ 이동, Tab으로 벗어나면 닫힘
+  $$('.lang__menu', gnb).forEach((m) => m.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const opts = $$('.lang__opt', m), i = opts.indexOf(document.activeElement);
+    opts[(i + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length].focus();
+  }));
 }
 const setSubnav = (open) => $('#gnb').classList.toggle('is-expanded', open);
 
@@ -97,27 +145,28 @@ const setSubnav = (open) => $('#gnb').classList.toggle('is-expanded', open);
 let drawerEl = null;
 function openDrawer() {
   if (drawerEl) return;
+  closeLangMenus();
   const groups = navGroups();
   const menus = [
-    ...groups.map((g) => ({ label: g.name, href: `#/works/${g.cats[0].id}`, subs: g.cats.length > 1 ? g.cats.map((c) => ({ label: c.name, href: `#/works/${c.id}` })) : [] })),
-    { label: '안내', href: '#/info', subs: INFO_SECTIONS.map((s) => ({ label: s.title, href: '#/info', target: s.id })) },
-    { label: '가격표', href: '#/price', subs: priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })) },
+    ...groups.map((g) => ({ label: tc(g.name), href: `#/works/${g.cats[0].id}`, subs: g.cats.length > 1 ? g.cats.map((c) => ({ label: tc(c.name), href: `#/works/${c.id}` })) : [] })),
+    { label: t('nav.info'), href: '#/info', subs: infoSections().map((s) => ({ label: s.title, href: '#/info', target: s.id })) },
+    { label: t('nav.price'), href: '#/price', subs: [...priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })), ...sheetLink()] },
   ];
   drawerEl = document.createElement('div');
   drawerEl.className = 'drawer';
   drawerEl.setAttribute('role', 'dialog');
   drawerEl.setAttribute('aria-modal', 'true');
-  drawerEl.setAttribute('aria-label', '전체 메뉴');
+  drawerEl.setAttribute('aria-label', t('nav.allMenu'));
   drawerEl.innerHTML = `<div class="drawer__panel">
       <div class="drawer__head"><a class="drawer__logo" href="#/" data-drawer-close>${esc(S.C.profile.name)}</a>
-        <button class="drawer__close" data-drawer-close aria-label="메뉴 닫기">${ICON.close}</button></div>
+        <button class="drawer__close" data-drawer-close aria-label="${esc(t('nav.closeMenu'))}">${ICON.close}</button></div>
       <div class="drawer__body">
         ${menus.map((m) => `<div class="drawer__group ${m.subs.length ? 'has-subs' : ''}">
           <a class="drawer__title" href="${esc(m.href)}" data-drawer-close>${esc(m.label)}</a>
           ${m.subs.map((s) => `<a class="drawer__link" href="${esc(s.href)}" ${s.target ? `data-action="goto" data-target="${esc(s.target)}"` : ''} data-drawer-close>${esc(s.label)}</a>`).join('')}
         </div>`).join('')}
       </div>
-      <div class="drawer__foot"><button class="btn btn--primary btn--block" data-action="open-contact" data-drawer-close>문의하기</button></div>
+      <div class="drawer__foot"><button class="btn btn--primary btn--block" data-action="open-contact" data-drawer-close>${esc(t('nav.contact'))}</button></div>
     </div>`;
   document.body.appendChild(drawerEl);
   lockScroll();
@@ -141,12 +190,12 @@ function renderFooter() {
     <div class="footer__top">
       <div class="footer__id">
         <p class="footer__brand">${esc(p.name)}</p>
-        <p class="footer__desc"><a href="${esc(safeUrl(p.xUrl, '#/'))}" target="_blank" rel="noopener noreferrer" aria-label="X 계정 ${esc(p.handle)} 새 탭에서 열기">${esc(p.handle)}</a> · ${esc(p.tagline)}</p>
+        <p class="footer__desc"><a href="${esc(safeUrl(p.xUrl, '#/'))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('foot.xAria', { handle: p.handle }))}">${esc(p.handle)}</a> · ${esc(tc(p.tagline))}</p>
       </div>
       <div class="footer__contact">
         <div class="footer__actions">
-          <button class="btn btn--primary" data-action="open-contact">이메일 문의</button>
-          <a class="btn btn--outline" href="${esc(safeUrl(p.kakaoUrl, '#/'))}" target="_blank" rel="noopener noreferrer">카카오톡 문의</a>
+          <button class="btn btn--primary" data-action="open-contact">${esc(t('foot.mail'))}</button>
+          <a class="btn btn--outline" href="${esc(safeUrl(p.kakaoUrl, '#/'))}" target="_blank" rel="noopener noreferrer">${esc(t('foot.kakao'))}</a>
         </div>
         <p class="footer__line"><a href="${esc(mailto())}">${esc(p.email)}</a> · <a href="${esc(safeUrl(p.kakaoUrl, '#/'))}" target="_blank" rel="noopener noreferrer">${esc(kakaoShort)}</a></p>
       </div>
@@ -168,6 +217,7 @@ function parseRoute() {
   if (parts[0] === 'contact') return { name: 'home', openContact: true };
   if (parts[0] === 'info') return { name: 'info' };
   if (parts[0] === 'price') return { name: 'price' };
+  if (parts[0] === 'price-table') return { name: 'sheet' };
   return { name: 'notfound' };
 }
 
@@ -176,19 +226,23 @@ function route() {
   S.hero?.destroy(); S.hero = null;
   stopTiles();
   S.spy?.disconnect(); S.spy = null;
-  const r = (S.route = parseRoute());
+  let r = (S.route = parseRoute());
+  // 표 가격표가 비공개면 페이지도 숨김 → 기존 가격표로 이동
+  if (r.name === 'sheet' && !sheetOn()) { history.replaceState(null, '', '#/price'); r = S.route = { name: 'price' }; }
   const p = S.C.profile;
   if (r.name === 'home') { renderHome(); document.title = `${p.name} — Logo & Graphic Design`; }
   else if (r.name === 'works') {
     const c = catById(r.id);
-    if (c) { renderCategory(c); document.title = `${c.name} — ${p.name}`; }
+    if (c) { renderCategory(c); document.title = `${tc(c.name)} — ${p.name}`; }
     else renderNotFound();
   }
-  else if (r.name === 'info') { renderInfo(); document.title = `안내 — ${p.name}`; }
-  else if (r.name === 'price') { renderPrice(); document.title = `가격표 — ${p.name}`; }
+  else if (r.name === 'info') { renderInfo(); document.title = `${t('info.title')} — ${p.name}`; }
+  else if (r.name === 'price') { renderPrice(); document.title = `${t('price.title')} — ${p.name}`; }
+  else if (r.name === 'sheet') { renderSheet(); document.title = `${t('sheet.title')} — ${p.name}`; }
   else renderNotFound();
   renderGnb();
   setSubnav(false);
+  if (S.keep) return; // 언어 전환: 스크롤 위치 유지, 딥링크 모달 재실행 안 함
 
   if (S.pendingScroll) { const id = S.pendingScroll; S.pendingScroll = null; requestAnimationFrame(() => scrollToId(id)); }
   else window.scrollTo({ top: 0, behavior: 'instant' });
@@ -196,7 +250,7 @@ function route() {
   if (r.openWork) {
     const w = workById(r.openWork);
     if (w) openWork(w.id, works(w.categoryId).map((x) => x.id));
-    else { history.replaceState(null, '', '#/'); toast('작업물을 찾을 수 없습니다.', 'error'); }
+    else { history.replaceState(null, '', '#/'); toast(t('work.notFound'), 'error'); }
   }
   if (r.openContact) openContact(null);
 }
@@ -208,22 +262,22 @@ function scrollToId(id) {
 }
 
 function renderNotFound() {
-  document.title = `페이지를 찾을 수 없습니다 — ${S.C.profile.name}`;
+  document.title = `${t('nf.title')} — ${S.C.profile.name}`;
   app.innerHTML = `<div class="container state">
-    <p class="t-h1">페이지를 찾을 수 없습니다</p>
-    <p class="t-small t-muted">주소가 바뀌었거나 삭제된 페이지입니다.</p>
-    <a class="btn btn--primary" href="#/">메인으로 돌아가기</a></div>`;
+    <p class="t-h1">${esc(t('nf.title'))}</p>
+    <p class="t-small t-muted">${esc(t('nf.desc'))}</p>
+    <a class="btn btn--primary" href="#/">${esc(t('nf.back'))}</a></div>`;
 }
 
 /* ================= Home (D-01 / M-01) ================= */
 function renderHome() {
   const I = S.C.info;
-  app.innerHTML = `${S.C.hero.enabled !== false ? `<section class="hero" id="hero" aria-roledescription="carousel" aria-label="최근 작업"></section>` : ''}
+  app.innerHTML = `${S.C.hero.enabled !== false ? `<section class="hero" id="hero" aria-roledescription="carousel" aria-label="${esc(t('home.heroAria'))}"></section>` : ''}
   <section class="section works" id="works">
     <div class="container">
       <h1 class="sec-title">Works</h1>
-      <div class="tabs" role="tablist" aria-label="카테고리">
-        ${[{ id: 'all', name: '전체' }, ...cats()].map((c) => `<button class="tab" role="tab" data-action="tab" data-tab="${esc(c.id)}" aria-selected="${S.tab === c.id}" aria-controls="works-body">${esc(tabLabel(c))}</button>`).join('')}
+      <div class="tabs" role="tablist" aria-label="${esc(t('home.catAria'))}">
+        ${[{ id: 'all', name: t('home.all') }, ...cats()].map((c) => `<button class="tab" role="tab" data-action="tab" data-tab="${esc(c.id)}" aria-selected="${S.tab === c.id}" aria-controls="works-body">${tabLabel(c)}</button>`).join('')}
       </div>
       <div id="works-body" class="works__body" role="tabpanel"></div>
     </div>
@@ -231,8 +285,8 @@ function renderHome() {
   ${I.notices?.length ? `<section class="section notice-home" id="notice" aria-labelledby="notice-title">
     <div class="container">
       <div class="notice-home__head">
-        <h2 class="sec-title" id="notice-title">안내사항</h2>
-        <a class="notice-home__more" href="#/info">안내 전체 보기 ${ICON.right}</a>
+        <h2 class="sec-title" id="notice-title">${esc(t('home.notice'))}</h2>
+        <a class="notice-home__more" href="#/info">${esc(t('home.noticeMore'))} ${ICON.right}</a>
       </div>
       <div class="acc acc--notice">${I.notices.map((n, k) => noticeItem(`home-notice-${k}`, n)).join('')}</div>
     </div>
@@ -269,8 +323,8 @@ function startTiles(root) {
 }
 const tileThumb = (c) => {
   const list = (c.thumbnails?.length ? c.thumbnails : [c.thumbnail]).filter(Boolean);
-  if (list.length < 2) return `<div class="thumb">${img(list[0], c.name)}</div>`;
-  return `<div class="thumb thumb--multi">${list.map((src, k) => img(src, k ? '' : c.name, k ? 'class="" aria-hidden="true"' : 'class="is-on"')).join('')}</div>`;
+  if (list.length < 2) return `<div class="thumb">${img(list[0], tc(c.name))}</div>`;
+  return `<div class="thumb thumb--multi">${list.map((src, k) => img(src, k ? '' : tc(c.name), k ? 'class="" aria-hidden="true"' : 'class="is-on"')).join('')}</div>`;
 };
 
 function renderWorksBody() {
@@ -283,7 +337,7 @@ function renderWorksBody() {
     body.innerHTML = `<div class="grid grid--tiles">${cats().map((c) => `
       <a class="tile" href="#/works/${esc(c.id)}">
         ${tileThumb(c)}
-        <div class="tile__row"><span class="tile__title">${esc(c.name)}</span><span class="tile__count">${works(c.id).length}</span><span class="tile__arrow">${ICON.right}</span></div>
+        <div class="tile__row"><span class="tile__title">${esc(tc(c.name))}</span><span class="tile__count">${works(c.id).length}</span><span class="tile__arrow">${ICON.right}</span></div>
       </a>`).join('')}</div>`;
     startTiles(body);
     return;
@@ -292,17 +346,17 @@ function renderWorksBody() {
   const list = works(S.tab);
   body.innerHTML = `${list.length
     ? `<div class="grid">${list.slice(0, PAGE_SIZE).map((w) => imageCard(w, list)).join('')}</div>`
-    : `<p class="empty">아직 등록된 작업물이 없습니다.</p>`}
-    <div class="more"><a class="btn btn--outline more__btn" href="#/works/${esc(c.id)}">더보기 ${ICON.right}</a></div>`;
+    : `<p class="empty">${esc(t('home.empty'))}</p>`}
+    <div class="more"><a class="btn btn--outline more__btn" href="#/works/${esc(c.id)}">${esc(t('home.more'))} ${ICON.right}</a></div>`;
 }
 
-const imageCard = (w, list) => `<button class="thumb thumb--btn" data-action="open-work" data-id="${esc(w.id)}" data-list="${esc(list.map((x) => x.id).join(','))}" aria-label="${esc(w.title)} 크게 보기">${img(w.image, w.title)}</button>`;
+const imageCard = (w, list) => `<button class="thumb thumb--btn" data-action="open-work" data-id="${esc(w.id)}" data-list="${esc(list.map((x) => x.id).join(','))}" aria-label="${esc(t('work.zoom', { title: tc(w.title) }))}">${img(w.image, tc(w.title))}</button>`;
 
 /* ================= Hero carousel ================= */
 const EASING = { 'ease-in-out': 'cubic-bezier(.45,0,.55,1)', ease: 'ease', 'ease-out': 'cubic-bezier(.2,.7,.2,1)', linear: 'linear' };
 function mountHero(root, list, s, slideOpts = {}) {
   const n = list.length;
-  if (!n) { root.innerHTML = `<div class="container hero__empty t-small">표시할 배너 작업이 없습니다.</div>`; return { destroy() {} }; }
+  if (!n) { root.innerHTML = `<div class="container hero__empty t-small">${esc(t('hero.empty'))}</div>`; return { destroy() {} }; }
   const effect = s.effect || 'slide';
   const fade = effect === 'fade';
   const speed = effect === 'none' ? 0 : Math.max(0, +s.speed || 0);
@@ -322,14 +376,14 @@ function mountHero(root, list, s, slideOpts = {}) {
   if (ratio) root.style.setProperty('--hero-ratio', ratio);
   root.innerHTML = `
     <div class="hero__viewport" tabindex="0" aria-live="off">
-      <div class="hero__track">${seq.map((w, i) => `<div class="hero__slide" role="group" aria-roledescription="slide" aria-label="${esc(w.title)}" data-id="${esc(w.id)}" ${cloneMode && (i === 0 || i === seq.length - 1) ? 'aria-hidden="true"' : ''}>${img(w.image, w.title, i < 3 ? 'loading="eager"' : '')}</div>`).join('')}</div>
+      <div class="hero__track">${seq.map((w, i) => `<div class="hero__slide" role="group" aria-roledescription="slide" aria-label="${esc(tc(w.title))}" data-id="${esc(w.id)}" ${cloneMode && (i === 0 || i === seq.length - 1) ? 'aria-hidden="true"' : ''}>${img(w.image, w.title, i < 3 ? 'loading="eager"' : '')}</div>`).join('')}</div>
       <div class="hero__shade" aria-hidden="true"></div>
     </div>
     ${s.caption ? `<p class="hero__caption"></p>` : ''}
-    ${s.arrows && n > 1 ? `<button class="hero__arrow hero__arrow--prev" data-hero="prev" aria-label="이전 슬라이드">${ICON.left}</button><button class="hero__arrow hero__arrow--next" data-hero="next" aria-label="다음 슬라이드">${ICON.right}</button>` : ''}
+    ${s.arrows && n > 1 ? `<button class="hero__arrow hero__arrow--prev" data-hero="prev" aria-label="${esc(t('hero.prev'))}">${ICON.left}</button><button class="hero__arrow hero__arrow--next" data-hero="next" aria-label="${esc(t('hero.next'))}">${ICON.right}</button>` : ''}
     ${s.dots && n > 1 ? (s.dotStyle === 'number'
       ? `<p class="hero__num" aria-live="polite"></p>`
-      : `<div class="hero__dots" role="tablist" aria-label="슬라이드 선택">${list.map((w, i) => `<button class="hero__dot" role="tab" data-hero="dot" data-i="${i}" aria-label="${i + 1}번 슬라이드: ${esc(w.title)}"></button>`).join('')}</div>`) : ''}
+      : `<div class="hero__dots" role="tablist" aria-label="${esc(t('hero.dots'))}">${list.map((w, i) => `<button class="hero__dot" role="tab" data-hero="dot" data-i="${i}" aria-label="${esc(t('hero.dot', { n: i + 1, title: tc(w.title) }))}"></button>`).join('')}</div>`) : ''}
     ${s.timerBar && s.autoplay && n > 1 ? `<div class="hero__timer" aria-hidden="true"><span></span></div>` : ''}`;
 
   const vp = $('.hero__viewport', root), track = $('.hero__track', root), slides = $$('.hero__slide', root);
@@ -339,7 +393,7 @@ function mountHero(root, list, s, slideOpts = {}) {
   const ratioOf = (el) => { const im = el?.querySelector('img'); return im && im.naturalWidth ? `${im.naturalWidth} / ${im.naturalHeight}` : null; };
   const updateRatio = () => { if (ratio) return; const r = ratioOf(slides[cloneMode ? i + 1 : i]); if (r) root.style.setProperty('--hero-ratio', r); };
   slides.forEach((sl) => sl.querySelector('img')?.addEventListener('load', updateRatio, { once: true }));
-  const capText = (w) => s.captionFormat === 'title' ? w.title : s.captionFormat === 'title-type-year' ? `${w.title} — ${metaOf(w)}` : metaOf(w);
+  const capText = (w) => s.captionFormat === 'title' ? tc(w.title) : s.captionFormat === 'title-type-year' ? `${tc(w.title)} — ${metaOf(w)}` : metaOf(w);
 
   function paint(animate) {
     if (fade) slides.forEach((sl, k) => sl.classList.toggle('is-current', k === i));
@@ -458,8 +512,8 @@ function navGroup({ title, href, target, active, subs }) {
     ${subs.map((s) => `<a class="snav__link ${s.active ? 'is-active' : ''}" href="${esc(s.href)}" ${s.target ? `data-action="goto" data-target="${esc(s.target)}" data-spy="${esc(s.target)}"` : ''}>${esc(s.label)}</a>`).join('')}
   </div>`;
 }
-const infoGroup = (here) => navGroup({ title: '안내', href: '#/info', target: here ? INFO_SECTIONS[0].id : null, subs: INFO_SECTIONS.map((s) => ({ label: s.title, href: '#/info', target: s.id })) });
-const priceGroup = (here) => navGroup({ title: '가격표', href: '#/price', target: here ? priceSections()[0]?.id : null, subs: priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })) });
+const infoGroup = (here) => navGroup({ title: t('nav.info'), href: '#/info', target: here ? infoSections()[0].id : null, subs: infoSections().map((s) => ({ label: s.title, href: '#/info', target: s.id })) });
+const priceGroup = (here) => navGroup({ title: t('nav.price'), href: '#/price', target: here ? priceSections()[0]?.id : null, subs: [...priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })), ...sheetLink()] });
 function contactBlock() {
   const p = S.C.profile;
   return `<div class="side-contact">
@@ -478,7 +532,7 @@ function otherLine(l) {
   return `<p>${label ? `<span>${esc(label)}</span>` : ''}${v}</p>`;
 }
 /** 모바일 섹션 점프 (가로 스크롤) */
-const jumpBar = (sections) => `<div class="jump" role="navigation" aria-label="섹션 바로가기">${sections.map((s, k) => `<button class="jump__btn ${k === 0 ? 'is-active' : ''}" data-action="goto" data-target="${esc(s.id)}" data-spy="${esc(s.id)}">${esc(s.title)}</button>`).join('')}</div>`;
+const jumpBar = (sections) => `<div class="jump" role="navigation" aria-label="${esc(t('jump.aria'))}">${sections.map((s, k) => `<button class="jump__btn ${k === 0 ? 'is-active' : ''}" data-action="goto" data-target="${esc(s.id)}" data-spy="${esc(s.id)}">${esc(s.title)}</button>`).join('')}</div>`;
 
 function docLayout({ eyebrow, title, side, mobileHead = '', main }) {
   app.innerHTML = `<section class="doc"><div class="container doc__grid">
@@ -505,78 +559,119 @@ const markSpy = (id) => $$('[data-spy]', app).forEach((b) => b.classList.toggle(
 function renderCategory(c) {
   const list = works(c.id);
   const groups = navGroups();
-  const rows = [['기본가', c.price], ['작업 기간', c.period], ['수정', c.revision], ['재작업', c.rework]].filter((r) => r[1]);
+  const rows = [['cat.base', c.price], ['cat.period', c.period], ['cat.revision', c.revision], ['cat.rework', c.rework]].filter((r) => r[1]).map(([k, v]) => [k, t(k), tc(v)]);
   docLayout({
-    eyebrow: `Works<span class="only-m-inline">&nbsp;&nbsp;/&nbsp;&nbsp;${esc(c.name)}</span>`,
-    title: c.name,
+    eyebrow: `Works<span class="only-m-inline">&nbsp;&nbsp;/&nbsp;&nbsp;${esc(tc(c.name))}</span>`,
+    title: tc(c.name),
     mobileHead: `<div class="doc__m">
-      <p class="type-line">${rows.map(([k, v]) => (k === '기본가' ? `기본가 ${esc(v)}` : esc(k === '작업 기간' ? v : `${k} ${v}`))).join(' · ')}</p>
-      <button class="btn btn--outline btn--block type-cta" data-action="open-contact" data-cat="${esc(c.id)}">이 타입으로 문의하기</button>
-      <div class="tabs tabs--sub" role="navigation" aria-label="카테고리">${cats().map((x) => `<a class="tab" href="#/works/${esc(x.id)}" aria-selected="${x.id === c.id}">${esc(tabLabel(x))}</a>`).join('')}</div>
+      <p class="type-line">${rows.map(([k, label, v]) => esc(k === 'cat.period' ? v : `${label} ${v}`)).join(' · ')}</p>
+      <button class="btn btn--outline btn--block type-cta" data-action="open-contact" data-cat="${esc(c.id)}">${esc(t('cat.cta'))}</button>
+      <div class="tabs tabs--sub" role="navigation" aria-label="${esc(t('home.catAria'))}">${cats().map((x) => `<a class="tab" href="#/works/${esc(x.id)}" aria-selected="${x.id === c.id}">${tabLabel(x)}</a>`).join('')}</div>
     </div>`,
-    side: `<nav class="snav" aria-label="카테고리">${groups.map((g) => navGroup({
-        title: g.name, href: `#/works/${g.cats[0].id}`,
-        subs: g.cats.map((x) => ({ label: x.name, href: `#/works/${x.id}`, active: x.id === c.id })),
+    side: `<nav class="snav" aria-label="${esc(t('home.catAria'))}">${groups.map((g) => navGroup({
+        title: tc(g.name), href: `#/works/${g.cats[0].id}`,
+        subs: g.cats.map((x) => ({ label: tc(x.name), href: `#/works/${x.id}`, active: x.id === c.id })),
       })).join('')}</nav>
-      <dl class="type-info">${rows.map(([k, v]) => `<div class="type-info__row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      <button class="btn btn--outline btn--block type-cta" data-action="open-contact" data-cat="${esc(c.id)}">이 타입으로 문의하기</button>`,
+      <dl class="type-info">${rows.map(([, label, v]) => `<div class="type-info__row"><dt>${esc(label)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <button class="btn btn--outline btn--block type-cta" data-action="open-contact" data-cat="${esc(c.id)}">${esc(t('cat.cta'))}</button>`,
     main: list.length
       ? `<div class="grid grid--2">${list.map((w) => imageCard(w, list)).join('')}</div>`
-      : `<p class="empty">아직 등록된 작업물이 없습니다.</p>`,
+      : `<p class="empty">${esc(t('home.empty'))}</p>`,
   });
 }
 
 /* ---------- D-02a / M-02a 안내 ---------- */
 const noticeItem = (id, n) => `<div class="acc__item">
-  <button class="acc__head" data-action="acc" aria-expanded="false" aria-controls="${id}"><span class="acc__title">${esc(n.title)}</span>${ICON.chev}</button>
-  <div class="acc__panel" id="${id}" role="region"><div class="acc__inner"><div class="acc__text rt">${richText(n.body)}</div></div></div>
+  <button class="acc__head" data-action="acc" aria-expanded="false" aria-controls="${id}"><span class="acc__title">${esc(tc(n.title))}</span>${ICON.chev}</button>
+  <div class="acc__panel" id="${id}" role="region"><div class="acc__inner"><div class="acc__text rt">${richText(tc(n.body))}</div></div></div>
 </div>`;
 
 function renderInfo() {
-  const I = S.C.info;
+  const I = S.C.info, secs = infoSections();
   docLayout({
-    eyebrow: 'Info', title: '안내',
-    mobileHead: `<div class="doc__m">${jumpBar(INFO_SECTIONS)}</div>`,
-    side: `<nav class="snav" aria-label="안내 · 가격표">${infoGroup(true)}${priceGroup(false)}</nav>${contactBlock()}`,
+    eyebrow: 'Info', title: t('info.title'),
+    mobileHead: `<div class="doc__m">${jumpBar(secs)}</div>`,
+    side: `<nav class="snav" aria-label="${esc(t('info.navAria'))}">${infoGroup(true)}${priceGroup(false)}</nav>${contactBlock()}`,
     main: `
-      <section class="doc-sec" id="sec-spec"><h2 class="doc-sec__title">기본 작업 사양</h2>
-        <dl class="rows">${I.specs.map((r) => `<div class="rows__row"><dt>${esc(r.label)}</dt><dd>${esc(r.value)}</dd></div>`).join('')}</dl></section>
-      <section class="doc-sec" id="sec-process"><h2 class="doc-sec__title">진행 순서</h2>
-        <ol class="rows rows--steps">${I.process.map((p, k) => `<li class="rows__row"><span class="rows__no">${String(k + 1).padStart(2, '0')}</span><span>${esc(p)}</span></li>`).join('')}</ol></section>
-      <section class="doc-sec" id="sec-notice"><h2 class="doc-sec__title">주의사항</h2>
+      <section class="doc-sec" id="sec-spec"><h2 class="doc-sec__title">${esc(secs[0].title)}</h2>
+        <dl class="rows">${I.specs.map((r) => `<div class="rows__row"><dt>${esc(tc(r.label))}</dt><dd>${esc(tc(r.value))}</dd></div>`).join('')}</dl></section>
+      <section class="doc-sec" id="sec-process"><h2 class="doc-sec__title">${esc(secs[1].title)}</h2>
+        <ol class="rows rows--steps">${I.process.map((p, k) => `<li class="rows__row"><span class="rows__no">${String(k + 1).padStart(2, '0')}</span><span>${esc(tc(p))}</span></li>`).join('')}</ol></section>
+      <section class="doc-sec" id="sec-notice"><h2 class="doc-sec__title">${esc(secs[2].title)}</h2>
         <div class="acc acc--notice">${I.notices.map((n, k) => noticeItem(`notice-${k}`, n)).join('')}</div></section>`,
   });
-  startSpy(INFO_SECTIONS);
+  startSpy(secs);
 }
 
 /* ---------- D-02b / M-02b 가격표 ---------- */
 const priceItem = (it) => {
-  const [lead, ...rest] = String(it.description || '').split('\n');
+  const [lead, ...rest] = String(tc(it.description) || '').split('\n');
   return `<div class="acc__item price">
   <button class="acc__head price__head" data-action="acc" aria-expanded="false" aria-controls="price-${esc(it.id)}">
-    <span class="price__mark">P.</span><span class="price__name">${esc(it.name)}</span><span class="price__val">${esc(it.price)}</span>${ICON.chev}
+    <span class="price__mark">P.</span><span class="price__name">${esc(tc(it.name))}</span><span class="price__val">${esc(tc(it.price))}</span>${ICON.chev}
   </button>
   <div class="acc__panel" id="price-${esc(it.id)}" role="region"><div class="acc__inner"><div class="price__ans">
     <span class="price__a">A.</span>
-    <div class="price__text">${lead ? `<p class="price__lead">${esc(lead)}</p>` : '<p class="price__lead">상세 설명이 없습니다.</p>'}${rest.filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join('')}</div>
+    <div class="price__text">${lead ? `<p class="price__lead">${esc(lead)}</p>` : `<p class="price__lead">${esc(t('price.noDesc'))}</p>`}${rest.filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join('')}</div>
   </div></div></div>
 </div>`;
 };
+const docCta = () => `
+  <div class="doc-cta">
+    <button class="btn btn--primary doc-cta__btn" data-action="open-contact">${esc(t('nav.contact'))} ${ICON.right}</button>
+    <p class="doc-cta__note">${esc(t('price.note'))}</p>
+  </div>`;
 function renderPrice() {
   const secs = priceSections();
   docLayout({
-    eyebrow: 'Price', title: '가격표',
+    eyebrow: 'Price', title: t('price.title'),
     mobileHead: `<div class="doc__m">${jumpBar(secs.map((s) => ({ ...s, title: s.title.replace(/ than type$/, '') })))}</div>`,
-    side: `<nav class="snav" aria-label="가격표 · 안내">${priceGroup(true)}${infoGroup(false)}</nav>${contactBlock()}`,
+    side: `<nav class="snav" aria-label="${esc(t('price.navAria'))}">${priceGroup(true)}${infoGroup(false)}</nav>${contactBlock()}`,
     main: S.C.pricing.map((g) => `
-      <section class="doc-sec" id="sec-${esc(g.id)}"><h2 class="doc-sec__title">${esc(g.title)}</h2>
-        ${g.note ? `<p class="doc-sec__desc">${esc(g.note)}</p>` : ''}
+      <section class="doc-sec" id="sec-${esc(g.id)}"><h2 class="doc-sec__title">${esc(tc(g.title))}</h2>
+        ${g.note ? `<p class="doc-sec__desc">${esc(tc(g.note))}</p>` : ''}
         <div class="acc acc--price">${g.items.map(priceItem).join('')}</div>
-      </section>`).join('') + `
-      <div class="doc-cta">
-        <button class="btn btn--primary doc-cta__btn" data-action="open-contact">문의하기 ${ICON.right}</button>
-        <p class="doc-cta__note">모든 금액은 기본가이며 세부 내용에 따라 달라질 수 있습니다.</p>
-      </div>`,
+      </section>`).join('') + (sheetOn() ? `<a class="sheet-link" href="#/price-table">${esc(t('sheet.title'))} ${ICON.right}</a>` : '') + docCta(),
+  });
+  startSpy(secs);
+}
+
+/* ---------- 표(Table) 가격표 — #/price-table (관리자에서 공개/비공개 · 행/열 편집) ---------- */
+/** 셀 값: URL · 이메일 · @핸들은 링크로, 금액 셀은 강조 */
+function sheetCell(raw) {
+  const v = String(raw ?? '').trim();
+  if (!v) return '';
+  if (/^https?:\/\/\S+$/i.test(v)) return `<a href="${esc(safeUrl(v, '#/'))}" target="_blank" rel="noopener noreferrer">${esc(v.replace(/^https?:\/\//, ''))}</a>`;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return `<a href="mailto:${esc(v)}">${esc(v)}</a>`;
+  if (/^@[\w.]{2,}$/.test(v)) return `<a href="https://x.com/${esc(v.slice(1))}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>`;
+  return esc(tc(v));
+}
+const isMoney = (v) => /\d[\d,]*\s*원|별도\s*(문의|협의)/.test(String(v));
+function renderSheet() {
+  const T = S.C.priceTable;
+  const secs = T.sections.map((s, k) => ({ id: `sheet-${k}`, title: tc(s.title) || '—' }));
+  docLayout({
+    eyebrow: 'Price Sheet', title: t('sheet.title'),
+    mobileHead: `<div class="doc__m">${jumpBar(secs.map((s) => ({ ...s, title: s.title.replace(/ than type$/, '') })))}</div>`,
+    side: `<nav class="snav" aria-label="${esc(t('price.navAria'))}">${priceGroup(false)}${infoGroup(false)}</nav>${contactBlock()}`,
+    main: T.sections.map((s, k) => `
+      <section class="doc-sec sheet-sec" id="sheet-${k}" aria-labelledby="sheet-${k}-t">
+        <h2 class="doc-sec__title sheet__title" id="sheet-${k}-t"><span>${esc(secs[k].title)}</span>${s.note ? `<small class="sheet__cond">${esc(tc(s.note))}</small>` : ''}</h2>
+        ${s.desc ? `<p class="doc-sec__desc">${esc(tc(s.desc))}</p>` : ''}
+        ${s.rows.length ? `<div class="sheet" role="region" aria-labelledby="sheet-${k}-t" tabindex="0">
+          <table class="sheet__t sheet__t--c${s.columns.length}">
+            <thead><tr>${s.columns.map((c) => `<th scope="col">${esc(tc(c))}</th>`).join('')}</tr></thead>
+            <tbody>${s.rows.map((r) => `<tr>${r.map((v, i) => i === 0
+              ? `<th scope="row">${sheetCell(v)}</th>`
+              : `<td class="${isMoney(v) ? 'sheet__price' : ''}">${sheetCell(v)}</td>`).join('')}</tr>`).join('')}</tbody>
+          </table>
+        </div>` : `<p class="empty">${esc(t('sheet.empty'))}</p>`}
+      </section>`).join('') + `<p class="sheet__hint only-m">${esc(t('sheet.hint'))}</p>` + docCta(),
+  });
+  // 가로로 넘치는 표에만 스크롤 그림자 표시
+  $$('.sheet', app).forEach((w) => {
+    const upd = () => { w.classList.toggle('is-scroll-l', w.scrollLeft > 2); w.classList.toggle('is-scroll-r', w.scrollLeft + w.clientWidth < w.scrollWidth - 2); };
+    w.addEventListener('scroll', upd, { passive: true }); upd();
   });
   startSpy(secs);
 }
@@ -594,16 +689,16 @@ function openWork(id, listIds = []) {
     onClose: () => { document.removeEventListener('keydown', onKey); if (/^#\/work\//.test(location.hash)) history.replaceState(null, '', '#/'); },
     html: `<div class="modal__panel lb" data-lb-bg>
       <p class="lb__count" aria-live="polite"></p>
-      <button class="lb__close" data-close aria-label="닫기">${ICON.close}</button>
+      <button class="lb__close" data-close aria-label="${esc(t('lb.close'))}">${ICON.close}</button>
       <div class="lb__stage" data-lb-bg><div class="lb__img"></div></div>
       <p class="lb__caption" id="lb-caption"></p>
-      ${frames.length > 1 ? `<button class="lb__nav lb__nav--prev" data-lb-nav="-1" aria-label="이전 이미지">${ICON32(ICON.left)}</button>
-      <button class="lb__nav lb__nav--next" data-lb-nav="1" aria-label="다음 이미지">${ICON32(ICON.right)}</button>` : ''}
+      ${frames.length > 1 ? `<button class="lb__nav lb__nav--prev" data-lb-nav="-1" aria-label="${esc(t('lb.prev'))}">${ICON32(ICON.left)}</button>
+      <button class="lb__nav lb__nav--next" data-lb-nav="1" aria-label="${esc(t('lb.next'))}">${ICON32(ICON.right)}</button>` : ''}
     </div>`,
   });
   const paint = () => {
     const { w, src } = frames[k];
-    m.el.querySelector('.lb__img').innerHTML = img(src, w.title, 'loading="eager"');
+    m.el.querySelector('.lb__img').innerHTML = img(src, tc(w.title), 'loading="eager"');
     m.el.querySelector('.lb__count').textContent = `${k + 1} / ${frames.length}`;
     m.el.querySelector('.lb__caption').textContent = metaOf(w);
     $$('[data-lb-nav]', m.el).forEach((b) => { const d = +b.dataset.lbNav; b.disabled = k + d < 0 || k + d >= frames.length; });
@@ -632,15 +727,15 @@ function openContact(catId = null) {
     onClose: () => { if (location.hash === '#/contact') history.replaceState(null, '', '#/'); },
     html: `<form class="modal__panel inq" data-contact-form novalidate>
       <span class="inq__grip" aria-hidden="true"></span>
-      <div class="inq__head"><h2 class="inq__title" id="ct-title">이메일 문의</h2><button type="button" class="inq__close" data-close aria-label="닫기">${ICON.close}</button></div>
-      <p class="inq__desc"><span class="only-d-inline">보내주신 내용은 </span>${esc(p.email)} 으로 <span class="only-m-inline">즉시 </span>전달됩니다.</p>
-      <label class="fld"><span class="fld__label">이름 / 닉네임</span><input class="fld__input" name="nick" maxlength="40" required autocomplete="nickname" placeholder="활동명 또는 닉네임"></label>
-      <label class="fld"><span class="fld__label">회신받을 이메일</span><input class="fld__input" name="reply" type="email" maxlength="120" required autocomplete="email" placeholder="client@example.com"></label>
-      <label class="fld"><span class="fld__label">의뢰 타입</span><select class="fld__input fld__select" name="type">${S.C.categories.map((x) => `<option value="${esc(x.name)}" ${c && x.id === c.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="기타">기타</option></select></label>
-      <label class="fld"><span class="fld__label">문의 내용</span><textarea class="fld__input fld__area" name="msg" maxlength="2000" required placeholder="원하시는 로고 텍스트, 참고 이미지, 용도, 희망 일정을 적어주세요."></textarea></label>
+      <div class="inq__head"><h2 class="inq__title" id="ct-title">${esc(t('inq.title'))}</h2><button type="button" class="inq__close" data-close aria-label="${esc(t('lb.close'))}">${ICON.close}</button></div>
+      <p class="inq__desc"><span class="only-d-inline">${esc(t('inq.descD', { email: p.email }))}</span><span class="only-m-inline">${esc(t('inq.descM', { email: p.email }))}</span></p>
+      <label class="fld"><span class="fld__label">${esc(t('inq.nick'))}</span><input class="fld__input" name="nick" maxlength="40" required autocomplete="nickname" placeholder="${esc(t('inq.nickPh'))}"></label>
+      <label class="fld"><span class="fld__label">${esc(t('inq.reply'))}</span><input class="fld__input" name="reply" type="email" maxlength="120" required autocomplete="email" placeholder="client@example.com"></label>
+      <label class="fld"><span class="fld__label">${esc(t('inq.type'))}</span><select class="fld__input fld__select" name="type">${S.C.categories.map((x) => `<option value="${esc(tc(x.name))}" ${c && x.id === c.id ? 'selected' : ''}>${esc(tc(x.name))}</option>`).join('')}<option value="${esc(t('inq.other'))}">${esc(t('inq.other'))}</option></select></label>
+      <label class="fld"><span class="fld__label">${esc(t('inq.msg'))}</span><textarea class="fld__input fld__area" name="msg" maxlength="2000" required placeholder="${esc(t('inq.msgPh'))}"></textarea></label>
       <div class="inq__actions">
-        <a class="btn btn--ghost-dark inq__mailto" href="${esc(mailto(c ? `[커미션 문의] ${c.name}` : '[커미션 문의]'))}">메일 앱으로 열기 (mailto)</a>
-        <button class="btn btn--primary inq__send" type="submit">문의 보내기</button>
+        <a class="btn btn--ghost-dark inq__mailto" href="${esc(mailto(c ? `${t('inq.subject')} ${tc(c.name)}` : t('inq.subject')))}">${esc(t('inq.mailto'))}</a>
+        <button class="btn btn--primary inq__send" type="submit">${esc(t('inq.send'))}</button>
       </div>
     </form>`,
   });
@@ -651,20 +746,23 @@ function openContact(catId = null) {
     const bad = [['nick', !String(f.get('nick') || '').trim()], ['reply', !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(f.get('reply') || ''))], ['msg', !String(f.get('msg') || '').trim()]];
     bad.forEach(([n, b]) => form.elements[n].classList.toggle('is-invalid', b));
     const first = bad.find((x) => x[1]);
-    if (first) { form.elements[first[0]].focus(); toast(first[0] === 'reply' ? '회신받을 이메일 형식을 확인해주세요.' : '필수 항목을 입력해주세요.', 'error'); return; }
-    const body = `■ 이름 / 닉네임: ${f.get('nick')}\n■ 회신받을 이메일: ${f.get('reply')}\n■ 의뢰 타입: ${f.get('type')}\n■ 문의 내용:\n${f.get('msg')}\n\n(참고 샘플은 스크린샷으로 첨부해주세요)`;
-    location.href = mailto(`[커미션 문의] ${f.get('type')} — ${f.get('nick')}`, body);
+    if (first) { form.elements[first[0]].focus(); toast(first[0] === 'reply' ? t('inq.errReply') : t('inq.errRequired'), 'error'); return; }
+    const body = `■ ${t('inq.nick')}: ${f.get('nick')}\n■ ${t('inq.reply')}: ${f.get('reply')}\n■ ${t('inq.type')}: ${f.get('type')}\n■ ${t('inq.msg')}:\n${f.get('msg')}\n\n${t('inq.sample')}`;
+    location.href = mailto(`${t('inq.subject')} ${f.get('type')} — ${f.get('nick')}`, body);
     m.close();
-    toast('메일 앱에 문의 내용을 담았습니다. 보내기를 누르면 전송됩니다.', 'success', 3600);
+    toast(t('inq.done'), 'success', 3600);
   });
 }
 
 /* ================= Global events ================= */
 document.addEventListener('click', (e) => {
+  if (!e.target.closest('.lang')) closeLangMenus(); // 바깥 클릭 → 언어 메뉴 닫기
   const a = e.target.closest('[data-action]');
   if (!a) return;
   const act = a.dataset.action;
   switch (act) {
+    case 'lang-toggle': setSubnav(false); setLangMenu(a, a.getAttribute('aria-expanded') !== 'true'); break;
+    case 'lang-set': closeLangMenus(); switchLang(a.dataset.lang); break;
     case 'logo':
       if (S.route?.name === 'home' && (location.hash === '#/' || !location.hash)) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
       break;
@@ -697,10 +795,11 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (closeLangMenus(true)) return;
   if (drawerEl) { closeDrawer(); return; }
   if (!hasOpenModal()) setSubnav(false);
 });
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route());
 window.matchMedia('(min-width: 1024px)').addEventListener('change', (mq) => { if (mq.matches) closeDrawer(); });
 
 /* ================= Boot ================= */
@@ -711,8 +810,9 @@ window.matchMedia('(min-width: 1024px)').addEventListener('change', (mq) => { if
   } catch (err) {
     console.error('[content] load failed', err);
     S.C = clone(DEFAULT_CONTENT);
-    setTimeout(() => toast('최신 콘텐츠를 불러오지 못해 기본 내용을 표시합니다.', 'error', 4000), 300);
+    setTimeout(() => toast(t('load.fail'), 'error', 4000), 300);
   }
+  applyLang();
   renderFooter();
   route();
 })();
