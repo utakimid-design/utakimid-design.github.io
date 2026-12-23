@@ -630,7 +630,7 @@ const moveBtns = (act, i, n, attrs, label) => `
 function panelSheet() {
   const T = A.draft.priceTable, on = T.visible !== false, cols = T.columns, nc = cols.length - 1;
   const head = card('표 가격표 공개', {
-    desc: on ? '방문자에게 공개 중입니다. 가격표 메뉴 아래 “한눈에 보기 (표)”로 노출됩니다.' : '비공개 상태입니다. 방문자 화면의 메뉴와 #/price-table 페이지에서 모두 숨겨집니다.',
+    desc: on ? '방문자에게 공개 중입니다. 가격표 페이지의 Option 아래에 표로 표시되고, 가격표 메뉴에 “Price Table” 바로가기가 생깁니다.' : '비공개 상태입니다. 가격표 페이지의 표 섹션과 메뉴 바로가기가 모두 숨겨집니다.',
     right: `<div class="sheet-ed__vis">${badge(on ? '공개' : '비공개', !on)}${toggle(`${PT}.visible`, '표 가격표 공개')}</div>`,
     cls: 'acard--bar',
   });

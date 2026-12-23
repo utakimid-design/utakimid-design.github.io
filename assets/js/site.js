@@ -1,6 +1,6 @@
 /**
  * 배포용 사이트 (사용자 뷰) — Figma "01_Deploy_Web_&_Mobile" 기준
- * 라우트: #/  ·  #/works/:categoryId  ·  #/info  ·  #/price  ·  #/price-table(표 가격표)  ·  #/work/:id(딥링크)  ·  #/contact(딥링크)
+ * 라우트: #/  ·  #/works/:categoryId  ·  #/info  ·  #/price  ·  #/price-table(→ #/price 표 섹션)  ·  #/work/:id(딥링크)  ·  #/contact(딥링크)
  * 모든 클릭 요소는 data-action 위임 또는 실제 href 로 연결됩니다.
  * 다국어: i18n.js — t()=UI 문구, tc()=콘텐츠 문구. GNB 지구본 버튼으로 KO/JA/EN/ZH 즉시 전환.
  */
@@ -47,9 +47,9 @@ const infoSections = () => [
   { id: 'sec-process', title: t('info.process') },
   { id: 'sec-notice', title: t('info.notice') },
 ];
-const priceSections = () => S.C.pricing.map((g) => ({ id: `sec-${g.id}`, title: tc(g.title) }));
+const SHEET_ID = 'sec-table', SHEET_TITLE = 'Price Table';
+const priceSections = () => [...S.C.pricing.map((g) => ({ id: `sec-${g.id}`, title: tc(g.title) })), ...(sheetOn() ? [{ id: SHEET_ID, title: SHEET_TITLE }] : [])];
 const sheetOn = () => S.C.priceTable?.visible !== false && S.C.priceTable?.groups?.length > 0;
-const sheetLink = () => (sheetOn() ? [{ label: t('sheet.short'), href: '#/price-table', active: S.route?.name === 'sheet' }] : []);
 const ICON32 = (svg) => svg.replace('<svg ', '<svg width="32" height="32" ');
 
 /* ================= 언어 선택 (지구본 팝오버) ================= */
@@ -101,7 +101,6 @@ function renderGnb() {
     })),
     { label: t('nav.info'), href: '#/info', active: r.name === 'info', subs: infoSections().map((s) => ({ label: s.title, href: '#/info', target: s.id })) },
     { label: t('nav.price'), href: '#/price', active: r.name === 'price', subs: priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })) },
-    ...(sheetOn() ? [{ label: t('sheet.nav'), href: '#/price-table', active: r.name === 'sheet', subs: [] }] : []),
   ];
   const subLink = (s) => s.target
     ? `<a class="subnav__link" href="${s.href}" data-action="goto" data-target="${esc(s.target)}">${esc(s.label)}</a>`
@@ -152,7 +151,6 @@ function openDrawer() {
     ...groups.map((g) => ({ label: tc(g.name), href: `#/works/${g.cats[0].id}`, subs: g.cats.length > 1 ? g.cats.map((c) => ({ label: tc(c.name), href: `#/works/${c.id}` })) : [] })),
     { label: t('nav.info'), href: '#/info', subs: infoSections().map((s) => ({ label: s.title, href: '#/info', target: s.id })) },
     { label: t('nav.price'), href: '#/price', subs: priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })) },
-    ...(sheetOn() ? [{ label: t('sheet.nav'), href: '#/price-table', subs: [] }] : []),
   ];
   drawerEl = document.createElement('div');
   drawerEl.className = 'drawer';
@@ -219,7 +217,7 @@ function parseRoute() {
   if (parts[0] === 'contact') return { name: 'home', openContact: true };
   if (parts[0] === 'info') return { name: 'info' };
   if (parts[0] === 'price') return { name: 'price' };
-  if (parts[0] === 'price-table') return { name: 'sheet' };
+  if (parts[0] === 'price-table') return { name: 'price', legacySheet: true }; // 예전 표 가격표 주소 → 가격표 페이지의 표 섹션
   return { name: 'notfound' };
 }
 
@@ -228,9 +226,9 @@ function route() {
   S.hero?.destroy(); S.hero = null;
   stopTiles();
   S.spy?.disconnect(); S.spy = null;
-  let r = (S.route = parseRoute());
+  const r = (S.route = parseRoute());
   // 표 가격표가 비공개면 페이지도 숨김 → 기존 가격표로 이동
-  if (r.name === 'sheet' && !sheetOn()) { history.replaceState(null, '', '#/price'); r = S.route = { name: 'price' }; }
+  if (r.legacySheet) { history.replaceState(null, '', '#/price'); if (sheetOn() && !S.keep) S.pendingScroll = SHEET_ID; }
   const p = S.C.profile;
   if (r.name === 'home') { renderHome(); document.title = `${p.name} — Logo & Graphic Design`; }
   else if (r.name === 'works') {
@@ -240,7 +238,6 @@ function route() {
   }
   else if (r.name === 'info') { renderInfo(); document.title = `${t('info.title')} — ${p.name}`; }
   else if (r.name === 'price') { renderPrice(); document.title = `${t('price.title')} — ${p.name}`; }
-  else if (r.name === 'sheet') { renderSheet(); document.title = `${t('sheet.title')} — ${p.name}`; }
   else renderNotFound();
   renderGnb();
   setSubnav(false);
@@ -515,7 +512,7 @@ function navGroup({ title, href, target, active, subs }) {
   </div>`;
 }
 const infoGroup = (here) => navGroup({ title: t('nav.info'), href: '#/info', target: here ? infoSections()[0].id : null, subs: infoSections().map((s) => ({ label: s.title, href: '#/info', target: s.id })) });
-const priceGroup = (here) => navGroup({ title: t('nav.price'), href: '#/price', target: here ? priceSections()[0]?.id : null, subs: [...priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })), ...sheetLink()] });
+const priceGroup = (here) => navGroup({ title: t('nav.price'), href: '#/price', target: here ? priceSections()[0]?.id : null, subs: priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })) });
 function contactBlock() {
   const p = S.C.profile;
   return `<div class="side-contact">
@@ -633,12 +630,17 @@ function renderPrice() {
       <section class="doc-sec" id="sec-${esc(g.id)}"><h2 class="doc-sec__title">${esc(tc(g.title))}</h2>
         ${g.note ? `<p class="doc-sec__desc">${esc(tc(g.note))}</p>` : ''}
         <div class="acc acc--price">${g.items.map(priceItem).join('')}</div>
-      </section>`).join('') + (sheetOn() ? `<a class="sheet-link" href="#/price-table">${esc(t('sheet.title'))} ${ICON.right}</a>` : '') + docCta(),
+      </section>`).join('') + (sheetOn() ? sheetSection() : '') + docCta(),
   });
+  const w = $('.ptbl__scroll', app);
+  if (w) {
+    const upd = () => { w.classList.toggle('is-scroll-l', w.scrollLeft > 2); w.classList.toggle('is-scroll-r', w.scrollLeft + w.clientWidth < w.scrollWidth - 2); };
+    w.addEventListener('scroll', upd, { passive: true }); upd();
+  }
   startSpy(secs);
 }
 
-/* ---------- 표(Table) 가격표 — #/price-table ----------
+/* ---------- 표(Table) 가격표 — 가격표 페이지 Option 아래 섹션 (#sec-table) ----------
  * 3열(분류 | 항목 | 금액) 병합형 표: 같은 분류의 행은 첫 열을 rowspan으로 세로 병합.
  * 마지막 열 = 금액 → 할인 표시(취소선 원가 + 강조 금액 + Sale 뱃지). 관리자에서 공개/비공개 · 분류/행/열 편집. */
 /** 셀 값: URL · 이메일 · @핸들은 링크로 */
@@ -653,15 +655,15 @@ function sheetCell(raw) {
 const priceCell = (v, sale) => sale?.on && sale.original
   ? `<span class="ptbl__sale"><s class="ptbl__orig"><span class="sr-only">${esc(t('sheet.orig'))} </span>${esc(tc(sale.original))}</s><strong>${esc(tc(v))}</strong>${sale.badge ? `<span class="ptbl__badge">${esc(tc(sale.badge))}</span>` : ''}</span>`
   : esc(tc(v));
-function renderSheet() {
+function sheetSection() {
   const T = S.C.priceTable, cols = T.columns, last = cols.length - 2; // cells 기준 마지막 = 금액
-  app.innerHTML = `<section class="ptbl"><div class="container ptbl__wrap">
-    <header class="ptbl__head">
+  return `<section class="doc-sec ptbl-sec" id="${SHEET_ID}" aria-labelledby="${SHEET_ID}-t">
+    <div class="ptbl__head">
       <span class="eyebrow">Commission Price Table</span>
-      <h1 class="ptbl__title">${esc(t('price.title'))}</h1>
+      <h2 class="ptbl__title" id="${SHEET_ID}-t">${esc(SHEET_TITLE)}</h2>
       ${T.noteTop ? `<p class="ptbl__note">${esc(tc(T.noteTop))}</p>` : ''}
-    </header>
-    <div class="ptbl__scroll" role="region" aria-label="${esc(t('sheet.title'))}" tabindex="0">
+    </div>
+    <div class="ptbl__scroll" role="region" aria-labelledby="${SHEET_ID}-t" tabindex="0">
       <table class="ptbl__t">
         <thead><tr>${cols.map((c, i) => `<th scope="col" class="${i === 0 ? 'ptbl__g' : i === cols.length - 1 ? 'ptbl__num' : ''}">${esc(tc(c))}</th>`).join('')}</tr></thead>
         ${T.groups.filter((g) => g.rows.length).map((g) => `<tbody>${g.rows.map((r, ri) => `<tr>
@@ -673,14 +675,10 @@ function renderSheet() {
     <p class="ptbl__hint only-m">${esc(t('sheet.hint'))}</p>
     ${T.noteBottom ? `<p class="ptbl__note ptbl__note--b">${esc(tc(T.noteBottom))}</p>` : ''}
     ${T.contacts.some(([k, v]) => k || v) ? `<div class="ptbl__contact">
-      <h2 class="ptbl__ct">Other Contact</h2>
+      <h3 class="ptbl__ct">Other Contact</h3>
       <dl class="ptbl__cl">${T.contacts.filter(([k, v]) => k || v).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${sheetCell(v)}</dd></div>`).join('')}</dl>
     </div>` : ''}
-    ${docCta()}
-  </div></section>`;
-  const w = $('.ptbl__scroll', app);
-  const upd = () => { w.classList.toggle('is-scroll-l', w.scrollLeft > 2); w.classList.toggle('is-scroll-r', w.scrollLeft + w.clientWidth < w.scrollWidth - 2); };
-  w.addEventListener('scroll', upd, { passive: true }); upd();
+  </section>`;
 }
 
 /* ================= Work lightbox (D-06 / M-06) ================= */
