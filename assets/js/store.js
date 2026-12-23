@@ -44,16 +44,26 @@ function normalize(data) {
   return out;
 }
 
-/** 표 가격표: 섹션마다 열 수에 맞춰 행 길이를 보정 (빈 셀은 '') */
+/** 표 가격표(병합형): 열은 최소 2개(분류 + 1), 각 행의 cells 길이를 열 수 - 1 에 맞춤 */
 function normalizePriceTable(t, def) {
-  if (!t || typeof t !== 'object' || !Array.isArray(t.sections)) return def;
+  if (!t || typeof t !== 'object' || !Array.isArray(t.groups)) return def;
+  const str = (v) => String(v ?? '');
+  let columns = (Array.isArray(t.columns) ? t.columns : def.columns).map(str);
+  if (columns.length < 2) columns = [...columns, ...def.columns].slice(0, Math.max(2, columns.length));
+  const n = columns.length - 1;
   return {
     visible: t.visible !== false,
-    sections: t.sections.map((s, k) => {
-      const columns = (Array.isArray(s.columns) && s.columns.length ? s.columns : ['구분']).map((x) => String(x ?? ''));
-      const rows = (Array.isArray(s.rows) ? s.rows : []).map((r) => columns.map((_, i) => String((Array.isArray(r) ? r[i] : '') ?? '')));
-      return { id: s.id || `t-${k}`, title: String(s.title ?? ''), note: String(s.note ?? ''), desc: String(s.desc ?? ''), columns, rows };
-    }),
+    noteTop: str(t.noteTop), noteBottom: str(t.noteBottom),
+    columns,
+    groups: t.groups.map((g, k) => ({
+      id: g.id || `tg-${k}`, name: str(g.name),
+      rows: (Array.isArray(g.rows) ? g.rows : []).map((r, j) => ({
+        id: r.id || `tr-${k}-${j}`,
+        cells: Array.from({ length: n }, (_, i) => str(r.cells?.[i])),
+        sale: { on: !!r.sale?.on, original: str(r.sale?.original), badge: r.sale?.badge == null ? 'Sale' : str(r.sale.badge) },
+      })),
+    })),
+    contacts: (Array.isArray(t.contacts) ? t.contacts : def.contacts).map((c) => [str(c?.[0]), str(c?.[1])]),
   };
 }
 

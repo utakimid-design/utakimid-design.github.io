@@ -433,23 +433,41 @@ main { flex: 1 0 auto; padding-top: var(--gnb-h); }
   .lang__opt { font-size: 13px; line-height: 20px; }
 }
 
-/* ---------- 표(Table) 가격표 — #/price-table ---------- */
-.sheet__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.sheet__cond { font-size: 13px; line-height: 20px; font-weight: 500; color: var(--accent-blue-primary); }
-.sheet { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
-.sheet:focus-visible { outline-offset: -2px; }
-.sheet__t { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 22px; }
-.sheet__t th, .sheet__t td { padding: 14px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border-default); }
-.sheet__t thead th { padding-top: 12px; padding-bottom: 12px; background: var(--bg-secondary); font-size: 12px; line-height: 17px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
-.sheet__t tbody th { width: 34%; font-weight: 500; color: var(--text-primary); }
-.sheet__t--c2 tbody th { width: 30%; }
-.sheet__t td { color: var(--text-secondary); }
-.sheet__t td.sheet__price { width: 22%; font-weight: 700; color: var(--text-primary); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sheet__t a { color: var(--text-primary); text-decoration: underline; text-decoration-color: var(--border-default); text-underline-offset: 3px; word-break: break-all; transition: text-decoration-color var(--dur) var(--ease); }
-.sheet__t a:hover { text-decoration-color: currentColor; color: var(--accent-blue-primary); }
-.sheet__t tbody tr:hover > * { background: var(--bg-secondary); }
-.sheet-sec .doc-sec__desc + .sheet .sheet__t thead th { border-top: 0; }
-.sheet__hint { margin-top: -24px; font-size: 12px; line-height: 17px; font-weight: 500; color: var(--text-secondary); }
+/* ---------- 표(Table) 가격표 — #/price-table (병합형 3열 · 미니멀 라인) ---------- */
+.ptbl { padding: calc(var(--section-padding) + 8px) 0 var(--section-padding); }
+.ptbl__wrap { max-width: calc(960px + var(--grid-margin) * 2); display: flex; flex-direction: column; gap: 24px; }
+.ptbl__head { display: flex; flex-direction: column; gap: 6px; }
+.ptbl__title { font-size: 32px; line-height: 42px; font-weight: 700; letter-spacing: -0.01em; }
+.ptbl__note { font-size: 14px; line-height: 22px; font-weight: 500; color: var(--accent-blue-primary); }
+.ptbl__note--b { margin-top: -8px; font-size: 13px; line-height: 20px; color: var(--text-secondary); }
+.ptbl__scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.ptbl__scroll:focus-visible { outline-offset: 2px; }
+.ptbl__t { width: 100%; border-collapse: collapse; background: transparent; border-top: 2px solid var(--text-primary); border-bottom: 1px solid var(--text-primary); font-size: 15px; line-height: 24px; }
+.ptbl__t th, .ptbl__t td { padding: 18px 20px; border-bottom: 1px solid var(--border-default); text-align: left; vertical-align: middle; }
+.ptbl__t thead th { padding-top: 14px; padding-bottom: 14px; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
+.ptbl__t tbody:last-child tr:last-child > * { border-bottom: 0; }
+.ptbl__t .ptbl__g { width: 24%; text-align: center; border-right: 1px solid var(--border-default); }
+.ptbl__t tbody .ptbl__g { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.ptbl__t td { color: var(--text-primary); }
+.ptbl__t .ptbl__num { width: 30%; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ptbl__t td.ptbl__num { font-weight: 700; }
+.ptbl__t a { text-decoration: underline; text-decoration-color: var(--border-default); text-underline-offset: 3px; }
+.ptbl__t a:hover { color: var(--accent-blue-primary); text-decoration-color: currentColor; }
+.ptbl__t tbody tr:hover > td { background: var(--bg-secondary); }
+/* 할인 표시: 취소선 원가 + 강조 금액 + 둥근 뱃지 */
+.ptbl__sale { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ptbl__orig { font-size: 13px; font-weight: 400; color: var(--text-secondary); text-decoration-thickness: 1px; }
+.ptbl__sale strong { color: var(--status-danger); }
+.ptbl__badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--radius-full); background: var(--status-danger); color: var(--text-inverse); font-size: 11px; line-height: 1; font-weight: 700; letter-spacing: .02em; }
+.ptbl__hint { margin-top: -12px; font-size: 12px; line-height: 17px; font-weight: 500; color: var(--text-secondary); }
+.ptbl__contact { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+.ptbl__ct { padding-bottom: 12px; border-bottom: 1px solid var(--text-primary); font-size: 20px; line-height: 28px; font-weight: 700; }
+.ptbl__cl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.ptbl__cl > div { display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border-default); font-size: 14px; line-height: 22px; min-width: 0; }
+.ptbl__cl dt { width: 72px; flex: none; color: var(--text-secondary); }
+.ptbl__cl dd { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.ptbl__cl a:hover { color: var(--accent-blue-primary); text-decoration: underline; }
+.ptbl .doc-cta { margin-top: 16px; }
 /* 가격표 → 표 보기 링크 */
 .sheet-link {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: -40px; padding: 16px;
@@ -460,16 +478,22 @@ main { flex: 1 0 auto; padding-top: var(--gnb-h); }
 .sheet-link:hover { border-color: var(--text-primary); }
 .sheet-link:hover svg { transform: translateX(3px); }
 @media (max-width: 767px) {
-  .sheet__cond { font-size: 12px; line-height: 17px; }
-  /* 모바일: 표는 가로 스크롤 (전체 폭까지 끌어와 좌우 여백 없이) */
-  .sheet { margin: 0 calc(-1 * var(--grid-margin)); padding: 0 var(--grid-margin); }
-  .sheet__t { min-width: 560px; font-size: 13px; line-height: 20px; }
-  .sheet__t--c2 { min-width: 0; }
-  .sheet__t th, .sheet__t td { padding: 12px; }
-  .sheet__t thead th { padding-top: 10px; padding-bottom: 10px; }
-  .sheet.is-scroll-r { box-shadow: inset -16px 0 12px -12px rgba(17, 24, 39, .12); }
-  .sheet.is-scroll-l.is-scroll-r { box-shadow: inset -16px 0 12px -12px rgba(17, 24, 39, .12), inset 16px 0 12px -12px rgba(17, 24, 39, .12); }
-  .sheet.is-scroll-l:not(.is-scroll-r) { box-shadow: inset 16px 0 12px -12px rgba(17, 24, 39, .12); }
-  .sheet__hint { margin-top: -16px; }
+  .ptbl { padding-top: 40px; }
+  .ptbl__wrap { gap: 20px; }
+  .ptbl__title { font-size: 24px; line-height: 31px; }
+  .ptbl__note { font-size: 13px; line-height: 20px; }
+  /* 모바일: 표는 가로 스크롤 (화면 끝까지 끌어와 좌우 여백 없이) */
+  .ptbl__scroll { margin: 0 calc(-1 * var(--grid-margin)); padding: 0 var(--grid-margin); }
+  .ptbl__t { min-width: 520px; font-size: 13px; line-height: 20px; }
+  .ptbl__t th, .ptbl__t td { padding: 14px 12px; }
+  .ptbl__t thead th { padding-top: 10px; padding-bottom: 10px; font-size: 12px; }
+  .ptbl__t tbody .ptbl__g { font-size: 13px; }
+  .ptbl__scroll.is-scroll-r { box-shadow: inset -16px 0 12px -12px rgba(17, 24, 39, .12); }
+  .ptbl__scroll.is-scroll-l.is-scroll-r { box-shadow: inset -16px 0 12px -12px rgba(17, 24, 39, .12), inset 16px 0 12px -12px rgba(17, 24, 39, .12); }
+  .ptbl__scroll.is-scroll-l:not(.is-scroll-r) { box-shadow: inset 16px 0 12px -12px rgba(17, 24, 39, .12); }
+  .ptbl__ct { font-size: 17px; line-height: 24px; }
+  .ptbl__cl { grid-template-columns: minmax(0, 1fr); }
+  .ptbl__cl > div { font-size: 13px; line-height: 20px; }
+  .ptbl .doc-cta { margin-top: 8px; }
   .sheet-link { margin-top: -16px; font-size: 13px; line-height: 20px; }
 }

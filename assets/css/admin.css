@@ -411,3 +411,21 @@ label.btn:focus-within, .dropzone:focus-within { outline: 2px solid var(--accent
   .sheet-ed__t thead th { min-width: 140px; }
   .sheet-ed__t thead th:first-child { min-width: 160px; }
 }
+/* 병합형 표 에디터 */
+.sheet-ed__t thead th { vertical-align: top; }
+.sheet-ed__hint { display: block; margin-top: 4px; font-size: 11px; line-height: 15px; color: var(--text-secondary); font-weight: 400; }
+.sheet-ed__g { width: 180px; min-width: 160px; background: var(--bg-secondary); border-right: 1px solid var(--border-default); vertical-align: top !important; }
+.sheet-ed__g .sheet-ed__rt { margin-top: 6px; }
+.sheet-ed__t tbody { border-top: 2px solid var(--border-default); }
+.sheet-ed__t tbody tr:last-child > * { border-bottom: 1px solid var(--border-default); }
+.sheet-ed__t tbody:last-child tr:last-child > * { border-bottom: 0; }
+.sheet-ed__sale { min-width: 170px; }
+.sheet-ed__sale .cell { height: 34px; margin-top: 6px; font-size: 13px; }
+.sheet-ed__sw { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 12px; line-height: 17px; font-weight: 500; color: var(--text-secondary); }
+.sheet-ed__addrow td { padding: 8px 6px; }
+.sheet-ct { display: flex; flex-direction: column; gap: 8px; }
+.sheet-ct__row { display: grid; grid-template-columns: 160px minmax(0, 1fr) 32px; gap: 8px; align-items: center; }
+@media (max-width: 767px) {
+  .sheet-ed__t { min-width: 720px; }
+  .sheet-ct__row { grid-template-columns: 96px minmax(0, 1fr) 32px; }
+}

@@ -48,7 +48,7 @@ const infoSections = () => [
   { id: 'sec-notice', title: t('info.notice') },
 ];
 const priceSections = () => S.C.pricing.map((g) => ({ id: `sec-${g.id}`, title: tc(g.title) }));
-const sheetOn = () => S.C.priceTable?.visible !== false && S.C.priceTable?.sections?.length > 0;
+const sheetOn = () => S.C.priceTable?.visible !== false && S.C.priceTable?.groups?.length > 0;
 const sheetLink = () => (sheetOn() ? [{ label: t('sheet.short'), href: '#/price-table', active: S.route?.name === 'sheet' }] : []);
 const ICON32 = (svg) => svg.replace('<svg ', '<svg width="32" height="32" ');
 
@@ -636,8 +636,10 @@ function renderPrice() {
   startSpy(secs);
 }
 
-/* ---------- 표(Table) 가격표 — #/price-table (관리자에서 공개/비공개 · 행/열 편집) ---------- */
-/** 셀 값: URL · 이메일 · @핸들은 링크로, 금액 셀은 강조 */
+/* ---------- 표(Table) 가격표 — #/price-table ----------
+ * 3열(분류 | 항목 | 금액) 병합형 표: 같은 분류의 행은 첫 열을 rowspan으로 세로 병합.
+ * 마지막 열 = 금액 → 할인 표시(취소선 원가 + 강조 금액 + Sale 뱃지). 관리자에서 공개/비공개 · 분류/행/열 편집. */
+/** 셀 값: URL · 이메일 · @핸들은 링크로 */
 function sheetCell(raw) {
   const v = String(raw ?? '').trim();
   if (!v) return '';
@@ -646,34 +648,37 @@ function sheetCell(raw) {
   if (/^@[\w.]{2,}$/.test(v)) return `<a href="https://x.com/${esc(v.slice(1))}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>`;
   return esc(tc(v));
 }
-const isMoney = (v) => /\d[\d,]*\s*원|별도\s*(문의|협의)/.test(String(v));
+const priceCell = (v, sale) => sale?.on && sale.original
+  ? `<span class="ptbl__sale"><s class="ptbl__orig"><span class="sr-only">${esc(t('sheet.orig'))} </span>${esc(tc(sale.original))}</s><strong>${esc(tc(v))}</strong>${sale.badge ? `<span class="ptbl__badge">${esc(tc(sale.badge))}</span>` : ''}</span>`
+  : esc(tc(v));
 function renderSheet() {
-  const T = S.C.priceTable;
-  const secs = T.sections.map((s, k) => ({ id: `sheet-${k}`, title: tc(s.title) || '—' }));
-  docLayout({
-    eyebrow: 'Price Sheet', title: t('sheet.title'),
-    mobileHead: `<div class="doc__m">${jumpBar(secs.map((s) => ({ ...s, title: s.title.replace(/ than type$/, '') })))}</div>`,
-    side: `<nav class="snav" aria-label="${esc(t('price.navAria'))}">${priceGroup(false)}${infoGroup(false)}</nav>${contactBlock()}`,
-    main: T.sections.map((s, k) => `
-      <section class="doc-sec sheet-sec" id="sheet-${k}" aria-labelledby="sheet-${k}-t">
-        <h2 class="doc-sec__title sheet__title" id="sheet-${k}-t"><span>${esc(secs[k].title)}</span>${s.note ? `<small class="sheet__cond">${esc(tc(s.note))}</small>` : ''}</h2>
-        ${s.desc ? `<p class="doc-sec__desc">${esc(tc(s.desc))}</p>` : ''}
-        ${s.rows.length ? `<div class="sheet" role="region" aria-labelledby="sheet-${k}-t" tabindex="0">
-          <table class="sheet__t sheet__t--c${s.columns.length}">
-            <thead><tr>${s.columns.map((c) => `<th scope="col">${esc(tc(c))}</th>`).join('')}</tr></thead>
-            <tbody>${s.rows.map((r) => `<tr>${r.map((v, i) => i === 0
-              ? `<th scope="row">${sheetCell(v)}</th>`
-              : `<td class="${isMoney(v) ? 'sheet__price' : ''}">${sheetCell(v)}</td>`).join('')}</tr>`).join('')}</tbody>
-          </table>
-        </div>` : `<p class="empty">${esc(t('sheet.empty'))}</p>`}
-      </section>`).join('') + `<p class="sheet__hint only-m">${esc(t('sheet.hint'))}</p>` + docCta(),
-  });
-  // 가로로 넘치는 표에만 스크롤 그림자 표시
-  $$('.sheet', app).forEach((w) => {
-    const upd = () => { w.classList.toggle('is-scroll-l', w.scrollLeft > 2); w.classList.toggle('is-scroll-r', w.scrollLeft + w.clientWidth < w.scrollWidth - 2); };
-    w.addEventListener('scroll', upd, { passive: true }); upd();
-  });
-  startSpy(secs);
+  const T = S.C.priceTable, cols = T.columns, last = cols.length - 2; // cells 기준 마지막 = 금액
+  app.innerHTML = `<section class="ptbl"><div class="container ptbl__wrap">
+    <header class="ptbl__head">
+      <span class="eyebrow">Commission Price Table</span>
+      <h1 class="ptbl__title">${esc(t('price.title'))}</h1>
+      ${T.noteTop ? `<p class="ptbl__note">${esc(tc(T.noteTop))}</p>` : ''}
+    </header>
+    <div class="ptbl__scroll" role="region" aria-label="${esc(t('sheet.title'))}" tabindex="0">
+      <table class="ptbl__t">
+        <thead><tr>${cols.map((c, i) => `<th scope="col" class="${i === 0 ? 'ptbl__g' : i === cols.length - 1 ? 'ptbl__num' : ''}">${esc(tc(c))}</th>`).join('')}</tr></thead>
+        ${T.groups.filter((g) => g.rows.length).map((g) => `<tbody>${g.rows.map((r, ri) => `<tr>
+          ${ri === 0 ? `<th scope="rowgroup" rowspan="${g.rows.length}" class="ptbl__g">${esc(tc(g.name))}</th>` : ''}
+          ${r.cells.map((v, ci) => ci === last ? `<td class="ptbl__num">${priceCell(v, r.sale)}</td>` : `<td>${sheetCell(v)}</td>`).join('')}
+        </tr>`).join('')}</tbody>`).join('')}
+      </table>
+    </div>
+    <p class="ptbl__hint only-m">${esc(t('sheet.hint'))}</p>
+    ${T.noteBottom ? `<p class="ptbl__note ptbl__note--b">${esc(tc(T.noteBottom))}</p>` : ''}
+    ${T.contacts.some(([k, v]) => k || v) ? `<div class="ptbl__contact">
+      <h2 class="ptbl__ct">Other Contact</h2>
+      <dl class="ptbl__cl">${T.contacts.filter(([k, v]) => k || v).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${sheetCell(v)}</dd></div>`).join('')}</dl>
+    </div>` : ''}
+    ${docCta()}
+  </div></section>`;
+  const w = $('.ptbl__scroll', app);
+  const upd = () => { w.classList.toggle('is-scroll-l', w.scrollLeft > 2); w.classList.toggle('is-scroll-r', w.scrollLeft + w.clientWidth < w.scrollWidth - 2); };
+  w.addEventListener('scroll', upd, { passive: true }); upd();
 }
 
 /* ================= Work lightbox (D-06 / M-06) ================= */

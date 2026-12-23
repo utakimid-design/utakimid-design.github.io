@@ -230,8 +230,10 @@ function validate(d) {
   if (d.categories.some((c) => !c.name?.trim())) errs.push('이름이 비어 있는 카테고리가 있습니다. (가격 설정)');
   if (d.pricing.some((g) => g.items.some((it) => !it.name?.trim()))) errs.push('항목명이 비어 있는 가격표 항목이 있습니다. (가격 설정 → 가격표 페이지)');
   if (d.info.notices.some((n) => !n.title?.trim())) errs.push('제목이 비어 있는 안내문 항목이 있습니다. (안내문 · 주의사항)');
-  if (d.priceTable.sections.some((x) => !x.title?.trim())) errs.push('제목이 비어 있는 표 가격표 분류가 있습니다. (가격 설정 → 표 가격표)');
-  if (d.priceTable.sections.some((x) => x.columns.some((c) => !c.trim()))) errs.push('이름이 비어 있는 열 머리글이 있습니다. (가격 설정 → 표 가격표)');
+  const PTd = d.priceTable;
+  if (PTd.groups.some((g) => !g.name?.trim())) errs.push('이름이 비어 있는 표 가격표 분류가 있습니다. (가격 설정 → 표 가격표)');
+  if (PTd.columns.some((c) => !c.trim())) errs.push('이름이 비어 있는 열 머리글이 있습니다. (가격 설정 → 표 가격표)');
+  if (PTd.groups.some((g) => g.rows.some((r) => r.sale.on && !r.sale.original.trim()))) errs.push('할인 표시를 켠 항목에 원가를 입력해주세요. (가격 설정 → 표 가격표)');
   return errs;
 }
 const savedToast = () => toast('배포 사이트에 즉시 반영되었습니다', 'success', 4500, { label: '배포 사이트 확인하기', href: 'index.html', newTab: true });
@@ -618,78 +620,106 @@ function panelPricing() {
   })}`;
 }
 
-/* ---------- 표 가격표 (#/price-table) — 공개 토글 + 분류별 인터랙티브 표 에디터 ---------- */
+/* ---------- 표 가격표 (#/price-table) — 공개 토글 + 병합형 표 에디터 ----------
+ * columns[0] = 분류(세로 병합), columns[1..] = 행 cells, 마지막 열 = 금액(할인 표시 대상) */
 const growCell = (el) => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
-const SHEET = 'priceTable.sections';
-const sheetSec = (si) => A.draft.priceTable.sections[si];
+const PT = 'priceTable';
 const moveBtns = (act, i, n, attrs, label) => `
   <button class="icon-btn icon-btn--sm icon-btn--move" data-act="${act}" ${attrs} data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="${label} 위로">${ICON.up}</button>
   <button class="icon-btn icon-btn--sm icon-btn--move" data-act="${act}" ${attrs} data-d="1" ${i === n - 1 ? 'disabled' : ''} aria-label="${label} 아래로">${ICON.down}</button>`;
 function panelSheet() {
-  const T = A.draft.priceTable, on = T.visible !== false;
+  const T = A.draft.priceTable, on = T.visible !== false, cols = T.columns, nc = cols.length - 1;
   const head = card('표 가격표 공개', {
     desc: on ? '방문자에게 공개 중입니다. 가격표 메뉴 아래 “한눈에 보기 (표)”로 노출됩니다.' : '비공개 상태입니다. 방문자 화면의 메뉴와 #/price-table 페이지에서 모두 숨겨집니다.',
-    right: `<div class="sheet-ed__vis">${badge(on ? '공개' : '비공개', !on)}${toggle('priceTable.visible', '표 가격표 공개')}</div>`,
+    right: `<div class="sheet-ed__vis">${badge(on ? '공개' : '비공개', !on)}${toggle(`${PT}.visible`, '표 가격표 공개')}</div>`,
     cls: 'acard--bar',
   });
-  const secs = T.sections.map((s, si) => card(esc(s.title || '제목 없는 분류'), {
-    desc: `${s.columns.length}열 · ${s.rows.length}행`,
-    right: `<div class="sheet-ed__tools">${moveBtns('sheet-sec-move', si, T.sections.length, `data-s="${si}"`, '분류')}
-      <button class="icon-btn icon-btn--sm" data-act="sheet-sec-del" data-s="${si}" aria-label="${esc(s.title)} 분류 삭제">${ICON.trash}</button></div>`,
-    cls: 'acard--sheet',
-    body: `<div class="g3">
-        ${fld('분류 제목', `${SHEET}.${si}.title`, { ph: 'LOGO', max: 40 })}
-        ${fld('공통 조건 (제목 옆 표시)', `${SHEET}.${si}.note`, { ph: '수정 무제한, 기본 14일 마감, 재작업 1회 무료', max: 120 })}
-        ${fld('안내 문구 (표 위 표시)', `${SHEET}.${si}.desc`, { ph: '예산에 맞춰 상의 후 작업해드립니다.', max: 300 })}
-      </div>
-      <div class="sheet-ed" role="region" aria-label="${esc(s.title)} 표 편집" tabindex="0">
+  const notes = card('안내 문구', {
+    desc: '표 위 · 아래에 표시되는 공통 안내입니다. 비워 두면 표시하지 않습니다.',
+    body: `<div class="cols cols--half">
+      ${fld('표 위 안내', `${PT}.noteTop`, { ph: '수정 무제한 · 기본 14일 마감 · 재작업 1회 무료', max: 160 })}
+      ${fld('표 아래 안내', `${PT}.noteBottom`, { ph: 'Other than type: 예산에 맞춰 상의 후 작업해드립니다.', max: 300 })}
+    </div>`,
+  });
+  const colHead = (c, ci) => `<th scope="col"><div class="sheet-ed__h">
+      <input class="cell cell--head" data-bind="${PT}.columns.${ci}" value="${esc(c)}" maxlength="30" placeholder="열 이름" aria-label="${ci + 1}번째 열 이름">
+      ${ci === 0 ? '' : `<button class="icon-btn icon-btn--sm" data-act="sheet-col-del" data-c="${ci}" ${cols.length <= 2 ? 'disabled' : ''} aria-label="${ci + 1}번째 열(${esc(c)}) 삭제">${ICON.close}</button>`}
+    </div>${ci === cols.length - 1 ? '<small class="sheet-ed__hint">금액 열 · 할인 표시 대상</small>' : ci === 0 ? '<small class="sheet-ed__hint">같은 분류는 세로 병합</small>' : ''}</th>`;
+  const saleCell = (r, gi, ri) => {
+    const p = `${PT}.groups.${gi}.rows.${ri}.sale`;
+    return `<td class="sheet-ed__sale"><div class="sheet-ed__sw">${toggle(`${p}.on`, `${ri + 1}행 할인 표시`)}<span>${r.sale.on ? '할인 ON' : 'OFF'}</span></div>
+      ${r.sale.on ? `<input class="cell" data-bind="${p}.original" value="${esc(r.sale.original)}" maxlength="30" placeholder="원가 (취소선)" aria-label="원가">
+      <input class="cell" data-bind="${p}.badge" value="${esc(r.sale.badge)}" maxlength="12" placeholder="뱃지 (예: Sale)" aria-label="뱃지 문구">` : ''}</td>`;
+  };
+  const groupBody = (g, gi) => {
+    const gCell = `<td class="sheet-ed__g" rowspan="${g.rows.length + 1}">
+      <textarea class="cell cell--grow cell--head" rows="1" data-bind="${PT}.groups.${gi}.name" maxlength="40" placeholder="분류 이름" aria-label="분류 이름">${esc(g.name)}</textarea>
+      <div class="sheet-ed__rt">${moveBtns('sheet-grp-move', gi, T.groups.length, `data-g="${gi}"`, '분류')}
+        <button class="icon-btn icon-btn--sm" data-act="sheet-grp-del" data-g="${gi}" aria-label="${esc(g.name)} 분류 삭제">${ICON.trash}</button></div></td>`;
+    const rows = g.rows.map((r, ri) => `<tr>${ri === 0 ? gCell : ''}
+      ${r.cells.map((v, ci) => `<td><textarea class="cell cell--grow" rows="1" data-bind="${PT}.groups.${gi}.rows.${ri}.cells.${ci}" maxlength="200" aria-label="${esc(g.name)} ${ri + 1}행 · ${esc(cols[ci + 1] || '')}">${esc(v)}</textarea></td>`).join('')}
+      ${saleCell(r, gi, ri)}
+      <td class="sheet-ed__side"><div class="sheet-ed__rt">${moveBtns('sheet-row-move', ri, g.rows.length, `data-g="${gi}" data-r="${ri}"`, `${ri + 1}행`)}
+        <button class="icon-btn icon-btn--sm" data-act="sheet-row-del" data-g="${gi}" data-r="${ri}" aria-label="${ri + 1}행 삭제">${ICON.trash}</button></div></td></tr>`);
+    const add = `<tr class="sheet-ed__addrow">${g.rows.length ? '' : gCell}<td colspan="${nc + 2}"><button class="btn-mini" data-act="sheet-row-add" data-g="${gi}">+ ${esc(g.name || '분류')}에 행 추가</button></td></tr>`;
+    return `<tbody>${rows.join('')}${add}</tbody>`;
+  };
+  const table = card('가격표 (병합형 표)', {
+    desc: `${T.groups.length}개 분류 · ${T.groups.reduce((n, g) => n + g.rows.length, 0)}개 항목 · ${cols.length}열`,
+    right: `<button class="btn btn--outline btn--h46" data-act="sheet-col-add">+ 열 추가</button>`,
+    body: `<div class="sheet-ed" role="region" aria-label="가격표 편집" tabindex="0">
         <table class="sheet-ed__t">
-          <thead><tr>${s.columns.map((c, ci) => `<th scope="col"><div class="sheet-ed__h">
-            <input class="cell cell--head" data-bind="${SHEET}.${si}.columns.${ci}" value="${esc(c)}" maxlength="30" placeholder="열 이름" aria-label="${ci + 1}번째 열 이름">
-            <button class="icon-btn icon-btn--sm" data-act="sheet-col-del" data-s="${si}" data-c="${ci}" ${s.columns.length <= 1 ? 'disabled' : ''} aria-label="${ci + 1}번째 열(${esc(c)}) 삭제">${ICON.close}</button>
-          </div></th>`).join('')}
-          <th class="sheet-ed__side"><button class="btn-mini" data-act="sheet-col-add" data-s="${si}">+ 열 추가</button></th></tr></thead>
-          <tbody>${s.rows.map((r, ri) => `<tr>${r.map((v, ci) => `<td><textarea class="cell cell--grow" rows="1" data-bind="${SHEET}.${si}.rows.${ri}.${ci}" maxlength="400" placeholder="${ci === 0 ? '항목' : ''}" aria-label="${ri + 1}행 · ${esc(s.columns[ci] || `${ci + 1}열`)}">${esc(v)}</textarea></td>`).join('')}
-            <td class="sheet-ed__side"><div class="sheet-ed__rt">${moveBtns('sheet-row-move', ri, s.rows.length, `data-s="${si}" data-r="${ri}"`, `${ri + 1}행`)}
-              <button class="icon-btn icon-btn--sm" data-act="sheet-row-del" data-s="${si}" data-r="${ri}" aria-label="${ri + 1}행 삭제">${ICON.trash}</button></div></td></tr>`).join('')}
-          </tbody>
+          <thead><tr>${cols.map(colHead).join('')}<th scope="col">할인 표시</th><th class="sheet-ed__side"></th></tr></thead>
+          ${T.groups.map(groupBody).join('')}
         </table>
       </div>
-      <button class="btn-mini" data-act="sheet-row-add" data-s="${si}">+ 행 추가</button>`,
-  }));
-  return `${head}${secs.join('')}
-    <button class="addrow" data-act="sheet-sec-add">${ICON.plus}분류(표) 추가</button>
-    <p class="sheet-ed__note">URL · 이메일 · @아이디는 배포 화면에서 자동으로 링크됩니다. 다국어(JA/EN/ZH): 기본으로 들어 있는 문구와 금액은 자동 번역되고, 새로 입력하거나 고친 문구는 모든 언어에서 입력한 그대로 표시됩니다.</p>`;
+      <button class="addrow" data-act="sheet-grp-add">${ICON.plus}분류(병합 그룹) 추가</button>`,
+  });
+  const contacts = card('Other Contact', {
+    desc: '표 아래 연락처 목록입니다. URL · 이메일 · @아이디는 자동으로 링크됩니다.',
+    right: `<button class="btn btn--outline btn--h46" data-act="sheet-ct-add">+ 연락처 추가</button>`,
+    body: `<div class="sheet-ct">${T.contacts.map((c, i) => `<div class="sheet-ct__row">
+        <input class="cell" data-bind="${PT}.contacts.${i}.0" value="${esc(c[0])}" maxlength="20" placeholder="Mail" aria-label="${i + 1}번째 연락처 이름">
+        <input class="cell" data-bind="${PT}.contacts.${i}.1" value="${esc(c[1])}" maxlength="200" placeholder="주소 / 아이디" aria-label="${i + 1}번째 연락처 값">
+        <button class="icon-btn icon-btn--sm" data-act="sheet-ct-del" data-i="${i}" aria-label="${esc(c[0] || `${i + 1}번째`)} 연락처 삭제">${ICON.trash}</button>
+      </div>`).join('')}</div>`,
+  });
+  return `${head}${notes}${table}${contacts}
+    <p class="sheet-ed__note">다국어(JA/EN/ZH): 기본으로 들어 있는 문구와 금액은 자동 번역되고, 새로 입력하거나 고친 문구는 모든 언어에서 입력한 그대로 표시됩니다.</p>`;
 }
 const swap = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; };
+const newRow = (n) => ({ id: uid('tr'), cells: Array.from({ length: n }, () => ''), sale: { on: false, original: '', badge: 'Sale' } });
 async function sheetAction(act, t) {
-  const T = A.draft.priceTable, si = +t.dataset.s, s = T.sections[si];
+  const T = A.draft.priceTable, gi = +t.dataset.g, g = T.groups[gi], n = T.columns.length - 1;
+  let focus = null;
   switch (act) {
-    case 'sheet-sec-add':
-      T.sections.push({ id: uid('t'), title: '새 분류', note: '', desc: '', columns: ['구분', '가격', '비고'], rows: [['', '', '']] });
-      break;
-    case 'sheet-sec-del':
-      if (!(await confirmDialog({ title: '분류 삭제', message: `'${s.title || '제목 없는 분류'}' 표(${s.rows.length}행)를 삭제할까요?`, okText: '삭제', danger: true }))) return;
-      T.sections.splice(si, 1); break;
-    case 'sheet-sec-move': if (!swap(T.sections, si, +t.dataset.d)) return; break;
-    case 'sheet-col-add': s.columns.push('새 열'); s.rows.forEach((r) => r.push('')); break;
+    case 'sheet-grp-add': T.groups.push({ id: uid('tg'), name: '새 분류', rows: [newRow(n)] }); focus = `${PT}.groups.${T.groups.length - 1}.name`; break;
+    case 'sheet-grp-del':
+      if (!(await confirmDialog({ title: '분류 삭제', message: `'${g.name || '이름 없는 분류'}' 분류와 항목 ${g.rows.length}개를 삭제할까요?`, okText: '삭제', danger: true }))) return;
+      T.groups.splice(gi, 1); break;
+    case 'sheet-grp-move': if (!swap(T.groups, gi, +t.dataset.d)) return; break;
+    case 'sheet-row-add': g.rows.push(newRow(n)); focus = `${PT}.groups.${gi}.rows.${g.rows.length - 1}.cells.0`; break;
+    case 'sheet-row-del': {
+      const r = g.rows[+t.dataset.r];
+      if (r.cells.some((v) => v.trim()) && !(await confirmDialog({ title: '행 삭제', message: `'${r.cells[0] || `${+t.dataset.r + 1}행`}' 항목을 삭제할까요?`, okText: '삭제', danger: true }))) return;
+      g.rows.splice(+t.dataset.r, 1); break;
+    }
+    case 'sheet-row-move': if (!swap(g.rows, +t.dataset.r, +t.dataset.d)) return; break;
+    case 'sheet-col-add': // 금액 열(마지막)은 그대로 두고 그 앞에 새 열 삽입
+      T.columns.splice(n, 0, '새 열'); T.groups.forEach((x) => x.rows.forEach((r) => r.cells.splice(n - 1, 0, '')));
+      focus = `${PT}.columns.${n}`; break;
     case 'sheet-col-del': {
       const ci = +t.dataset.c;
-      if (s.columns.length <= 1) return toast('표에는 최소 1개의 열이 필요합니다.', 'error');
-      if (s.rows.some((r) => r[ci]?.trim()) && !(await confirmDialog({ title: '열 삭제', message: `'${s.columns[ci] || `${ci + 1}번째 열`}' 열과 그 안의 내용을 삭제할까요?`, okText: '삭제', danger: true }))) return;
-      s.columns.splice(ci, 1); s.rows.forEach((r) => r.splice(ci, 1)); break;
+      if (T.columns.length <= 2) return toast('분류 열 외에 최소 1개의 열이 필요합니다.', 'error');
+      const filled = T.groups.some((x) => x.rows.some((r) => r.cells[ci - 1]?.trim()));
+      if (filled && !(await confirmDialog({ title: '열 삭제', message: `'${T.columns[ci]}' 열과 그 안의 내용을 모두 삭제할까요?`, okText: '삭제', danger: true }))) return;
+      T.columns.splice(ci, 1); T.groups.forEach((x) => x.rows.forEach((r) => r.cells.splice(ci - 1, 1))); break;
     }
-    case 'sheet-row-add': s.rows.push(s.columns.map(() => '')); break;
-    case 'sheet-row-del': {
-      const ri = +t.dataset.r;
-      if (s.rows[ri].some((v) => v.trim()) && !(await confirmDialog({ title: '행 삭제', message: `'${s.rows[ri][0] || `${ri + 1}행`}' 행을 삭제할까요?`, okText: '삭제', danger: true }))) return;
-      s.rows.splice(ri, 1); break;
-    }
-    case 'sheet-row-move': if (!swap(s.rows, +t.dataset.r, +t.dataset.d)) return; break;
+    case 'sheet-ct-add': T.contacts.push(['', '']); focus = `${PT}.contacts.${T.contacts.length - 1}.0`; break;
+    case 'sheet-ct-del': T.contacts.splice(+t.dataset.i, 1); break;
   }
   markDirty(); renderPanel(true);
-  if (act === 'sheet-row-add') requestAnimationFrame(() => $$(`textarea[data-bind^="${SHEET}.${si}.rows.${s.rows.length - 1}."]`)[0]?.focus());
-  if (act === 'sheet-col-add') requestAnimationFrame(() => { const el = $(`input[data-bind="${SHEET}.${si}.columns.${s.columns.length - 1}"]`); el?.focus(); el?.select(); });
+  if (focus) requestAnimationFrame(() => { const el = $(`[data-bind="${focus}"]`); el?.focus(); el?.select?.(); });
 }
 
 /* ---------- A-04 마이페이지 · 안내문 · 연락처 ---------- */
@@ -955,7 +985,7 @@ root.addEventListener('click', async (e) => {
       A.draft.pricing.splice(+t.dataset.g, 1); markDirty(); renderPanel(true);
       break;
     }
-    case 'sheet-sec-add': case 'sheet-sec-del': case 'sheet-sec-move':
+    case 'sheet-grp-add': case 'sheet-grp-del': case 'sheet-grp-move': case 'sheet-ct-add': case 'sheet-ct-del':
     case 'sheet-col-add': case 'sheet-col-del': case 'sheet-row-add': case 'sheet-row-del': case 'sheet-row-move':
       await sheetAction(act, t); break;
     case 'list-add': getPath(A.draft, t.dataset.list).push(TPL[t.dataset.tpl]()); markDirty(); renderPanel(true); break;
