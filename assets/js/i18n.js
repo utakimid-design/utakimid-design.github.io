@@ -105,6 +105,7 @@ const UI = {
   'info.navAria': ['안내 · 가격표', 'ご案内・料金表', 'Info · Pricing', '须知 · 价目表'],
 
   'sheet.title': ['가격 한눈에 보기', '料金一覧表', 'Price Sheet', '价目一览表'],
+  'sheet.nav': ['표 가격표', '料金一覧', 'Price Table', '价目一览'],
   'sheet.short': ['한눈에 보기 (표)', '一覧表', 'Price sheet', '一览表'],
   'sheet.hint': ['표를 좌우로 밀어 전체 내용을 확인하세요.', '表は左右にスクロールできます。', 'Swipe the table sideways to see everything.', '左右滑动表格查看全部内容。'],
   'sheet.orig': ['정가', '通常価格', 'Regular price', '原价'],

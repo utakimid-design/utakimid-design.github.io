@@ -100,7 +100,8 @@ function renderGnb() {
         : [{ label: t('nav.all', { name: tc(g.name) }), href: `#/works/${g.cats[0].id}`, active: r.id === g.cats[0].id }],
     })),
     { label: t('nav.info'), href: '#/info', active: r.name === 'info', subs: infoSections().map((s) => ({ label: s.title, href: '#/info', target: s.id })) },
-    { label: t('nav.price'), href: '#/price', active: r.name === 'price' || r.name === 'sheet', subs: [...priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })), ...sheetLink()] },
+    { label: t('nav.price'), href: '#/price', active: r.name === 'price', subs: priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })) },
+    ...(sheetOn() ? [{ label: t('sheet.nav'), href: '#/price-table', active: r.name === 'sheet', subs: [] }] : []),
   ];
   const subLink = (s) => s.target
     ? `<a class="subnav__link" href="${s.href}" data-action="goto" data-target="${esc(s.target)}">${esc(s.label)}</a>`
@@ -150,7 +151,8 @@ function openDrawer() {
   const menus = [
     ...groups.map((g) => ({ label: tc(g.name), href: `#/works/${g.cats[0].id}`, subs: g.cats.length > 1 ? g.cats.map((c) => ({ label: tc(c.name), href: `#/works/${c.id}` })) : [] })),
     { label: t('nav.info'), href: '#/info', subs: infoSections().map((s) => ({ label: s.title, href: '#/info', target: s.id })) },
-    { label: t('nav.price'), href: '#/price', subs: [...priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })), ...sheetLink()] },
+    { label: t('nav.price'), href: '#/price', subs: priceSections().map((s) => ({ label: s.title, href: '#/price', target: s.id })) },
+    ...(sheetOn() ? [{ label: t('sheet.nav'), href: '#/price-table', subs: [] }] : []),
   ];
   drawerEl = document.createElement('div');
   drawerEl.className = 'drawer';
